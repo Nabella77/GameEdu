@@ -6,6 +6,7 @@ import {
   QuestionBankIcon,
   StarOutlineIcon,
 } from './components/Icons';
+import LaporanView from './components/LaporanView';
 import { QuestionModal, SessionModal } from './components/Modals';
 import RightPanel from './components/RightPanel';
 import Sidebar from './components/Sidebar';
@@ -409,28 +410,30 @@ export default function App() {
       );
     }
 
+    if (activeNav === 'laporan') {
+      return <LaporanView onNotify={showToast} />;
+    }
+
     return (
       <section className="questions-card">
         <div className="questions-card__header">
-          <h2 className="questions-card__title">
-            {activeNav === 'laporan' ? 'Laporan aktivitas game' : 'Pengaturan akun guru'}
-          </h2>
+          <h2 className="questions-card__title">Pengaturan akun guru</h2>
           <button type="button" className="btn-add-question" onClick={() => setActiveNav('beranda')}>
             Kembali ke Beranda
           </button>
         </div>
         <p className="secondary-note">
-          {activeNav === 'laporan'
-            ? 'Sesi Speed Clash terakhir di XI IPA 2 selesai dengan partisipasi 100% siswa dan rata-rata akurasi 88%.'
-            : `Profil aktif: ${teacher.name} (${teacher.subject} · ${teacher.school}). Smartboard Ruang XI IPA 2 terhubung.`}
+          {`Profil aktif: ${teacher.name} (${teacher.subject} · ${teacher.school}). Smartboard Ruang XI IPA 2 terhubung.`}
         </p>
       </section>
     );
   };
 
+  const isLaporan = activeNav === 'laporan';
+
   return (
     <div className="app-viewport">
-      <div className="dashboard-shell">
+      <div className={`dashboard-shell ${isLaporan ? 'dashboard-shell--two-col' : ''}`}>
         <Sidebar
           activeNav={activeNav}
           onSelectNav={setActiveNav}
@@ -439,7 +442,7 @@ export default function App() {
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className="main-content">
+        <main className={`main-content ${isLaporan ? 'main-content--wide' : ''}`}>
           <div className="mobile-topbar">
             <button
               type="button"
@@ -455,12 +458,14 @@ export default function App() {
           {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
         </main>
 
-        <RightPanel
-          notifications={notifications}
-          invitations={invitations}
-          onAcceptInvitation={handleAcceptInvitation}
-          onNavigate={setActiveNav}
-        />
+        {!isLaporan && (
+          <RightPanel
+            notifications={notifications}
+            invitations={invitations}
+            onAcceptInvitation={handleAcceptInvitation}
+            onNavigate={setActiveNav}
+          />
+        )}
       </div>
 
       {sessionModal.open && (
