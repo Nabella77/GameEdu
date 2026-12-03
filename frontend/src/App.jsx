@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import BankSoalView from './components/BankSoalView';
 import HeroBanner from './components/HeroBanner';
 import {
   CheckIcon,
@@ -6,7 +7,7 @@ import {
   QuestionBankIcon,
   StarOutlineIcon,
 } from './components/Icons';
-import { QuestionModal, SessionModal } from './components/Modals';
+import { QuestionModal, QuizModal, SessionModal } from './components/Modals';
 import RightPanel from './components/RightPanel';
 import Sidebar from './components/Sidebar';
 import {
@@ -16,6 +17,8 @@ import {
   INITIAL_INVITATIONS,
   INITIAL_NOTIFICATIONS,
   INITIAL_QUESTIONS,
+  INITIAL_QUIZZES,
+  NAV_ITEMS,
 } from './data/dashboardData';
 
 const LEVEL_STYLES = {
@@ -27,18 +30,50 @@ const LEVEL_STYLES = {
   C6: { bg: '#FCE7F3', color: '#9D174D' },
 };
 
+const VALID_NAV_IDS = new Set(NAV_ITEMS.map((item) => item.id));
+
+function getInitialNav() {
+  const hash = window.location.hash.replace(/^#/, '');
+  return VALID_NAV_IDS.has(hash) ? hash : 'beranda';
+}
+
 export default function App() {
-  const [activeNav, setActiveNav] = useState('beranda');
+  const [activeNav, setActiveNav] = useState(getInitialNav);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const [quizzes, setQuizzes] = useState(INITIAL_QUIZZES);
+  const [selectedQuizId, setSelectedQuizId] = useState(INITIAL_QUIZZES[0].id);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
   const [importTask, setImportTask] = useState(INITIAL_IMPORT);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
 
-  const [sessionModal, setSessionModal] = useState({ open: false, modeId: null });
-  const [questionModal, setQuestionModal] = useState({ open: false, editing: null });
+  const [sessionModal, setSessionModal] = useState({ open: false, modeId: null, chapter: null });
+  const [questionModal, setQuestionModal] = useState({
+    open: false,
+    editing: null,
+    defaultQuizId: null,
+  });
+  const [quizModal, setQuizModal] = useState({ open: false, editing: null });
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.replace(/^#/, '');
+      if (VALID_NAV_IDS.has(hash)) {
+        setActiveNav(hash);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleSelectNav = (navId) => {
+    setActiveNav(navId);
+    if (window.location.hash !== `#${navId}`) {
+      window.history.replaceState(null, '', `#${navId}`);
+    }
+  };
 
   const teacher = {
     initials: 'RZ',
@@ -47,13 +82,23 @@ export default function App() {
     school: '[Nama]',
   };
 
+  const bab3Questions = useMemo(
+    () => questions.filter((q) => q.quizId === 'quiz-b3'),
+    [questions]
+  );
+
+  const initialBab3Count = useMemo(
+    () => INITIAL_QUESTIONS.filter((q) => q.quizId === 'quiz-b3').length,
+    []
+  );
+
   const stats = useMemo(() => {
-    const baseExtra = questions.length - INITIAL_QUESTIONS.length;
-    const totalSoal = 24 + baseExtra;
-    const reviewed = 18 + Math.max(0, baseExtra);
-    const hotsExtra = questions.slice(INITIAL_QUESTIONS.length).filter((q) =>
-      ['C4', 'C5', 'C6'].includes(q.level)
-    ).length;
+    const baseExtra = bab3Questions.length - initialBab3Count;
+    const totalSoal = Math.max(1, 24 + baseExtra);
+    const reviewed = Math.max(0, 18 + Math.max(0, baseExtra));
+    const hotsExtra = bab3Questions
+      .slice(0, Math.max(0, baseExtra))
+      .filter((q) => ['C4', 'C5', 'C6'].includes(q.level)).length;
     const hotsPercent = Math.round(((6 + hotsExtra) / totalSoal) * 100);
 
     return {
@@ -62,7 +107,7 @@ export default function App() {
       reviewedPercent: Math.min(100, Math.round((reviewed / totalSoal) * 100)),
       hotsPercent,
     };
-  }, [questions]);
+  }, [bab3Questions, initialBab3Count]);
 
   const showToast = (message) => {
     setToast(message);
@@ -73,7 +118,7 @@ export default function App() {
   };
 
   const handleLaunchSession = ({ modeName, className, chapter }) => {
-    setSessionModal({ open: false, modeId: null });
+    setSessionModal({ open: false, modeId: null, chapter: null });
     setNotifications((prev) => [
       {
         id: `n-${Date.now()}`,
@@ -87,6 +132,7 @@ export default function App() {
   };
 
   const handleSaveQuestion = (saved) => {
+    const isEditing = Boolean(questionModal.editing);
     setQuestions((prev) => {
       const exists = prev.some((q) => q.id === saved.id);
       if (exists) {
@@ -94,8 +140,48 @@ export default function App() {
       }
       return [saved, ...prev];
     });
-    setQuestionModal({ open: false, editing: null });
-    showToast(questionModal.editing ? 'Soal berhasil diperbarui' : 'Soal baru ditambahkan ke Bab 3');
+    if (saved.quizId) {
+      setSelectedQuizId(saved.quizId);
+    }
+    setQuestionModal({ open: false, editing: null, defaultQuizId: null });
+    const targetQuiz = quizzes.find((qz) => qz.id === saved.quizId);
+    showToast(
+      isEditing
+        ? 'Soal berhasil diperbarui'
+        : `Soal baru ditambahkan ke ${targetQuiz ? targetQuiz.title : 'kuis'}`
+    );
+  };
+
+  const handleDeleteQuestion = (questionId) => {
+    setQuestions((prev) => prev.filter((q) => q.id !== questionId));
+    showToast('Soal dihapus dari kuis');
+  };
+
+  const handleSaveQuiz = (savedQuiz) => {
+    const isEditing = Boolean(quizModal.editing);
+    setQuizzes((prev) => {
+      const exists = prev.some((qz) => qz.id === savedQuiz.id);
+      if (exists) {
+        return prev.map((qz) => (qz.id === savedQuiz.id ? savedQuiz : qz));
+      }
+      return [...prev, savedQuiz];
+    });
+    setSelectedQuizId(savedQuiz.id);
+    setQuizModal({ open: false, editing: null });
+    showToast(isEditing ? 'Kuis berhasil diperbarui' : `Kuis "${savedQuiz.title}" dibuat`);
+  };
+
+  const handleDeleteQuiz = (quizId) => {
+    const target = quizzes.find((qz) => qz.id === quizId);
+    const remaining = quizzes.filter((qz) => qz.id !== quizId);
+    setQuizzes(remaining);
+    setQuestions((prev) => prev.filter((q) => q.quizId !== quizId));
+    if (selectedQuizId === quizId) {
+      setSelectedQuizId(remaining[0]?.id || null);
+    }
+    if (target) {
+      showToast(`Kuis "${target.title}" dihapus`);
+    }
   };
 
   const handleAcceptInvitation = (id) => {
@@ -209,14 +295,16 @@ export default function App() {
           <button
             type="button"
             className="btn-add-question"
-            onClick={() => setQuestionModal({ open: true, editing: null })}
+            onClick={() =>
+              setQuestionModal({ open: true, editing: null, defaultQuizId: 'quiz-b3' })
+            }
           >
             + Tambah soal
           </button>
         </div>
 
         <div className="question-list">
-          {questions.map((item) => {
+          {bab3Questions.slice(0, 3).map((item) => {
             const levelStyle = LEVEL_STYLES[item.level] || LEVEL_STYLES.C2;
             return (
               <div key={item.id} className="question-row">
@@ -295,51 +383,30 @@ export default function App() {
   const renderSecondaryView = () => {
     if (activeNav === 'bank-soal') {
       return (
-        <section className="questions-card">
-          <div className="questions-card__header">
-            <h2 className="questions-card__title">Bank soal · Matematika SMA</h2>
-            <button
-              type="button"
-              className="btn-add-question"
-              onClick={() => setQuestionModal({ open: true, editing: null })}
-            >
-              + Tambah soal
-            </button>
-          </div>
-          <div className="question-list">
-            {questions.map((item) => {
-              const levelStyle = LEVEL_STYLES[item.level] || LEVEL_STYLES.C2;
-              return (
-                <div key={item.id} className="question-row">
-                  <div className="question-row__left">
-                    <span
-                      className="level-badge"
-                      style={{ backgroundColor: levelStyle.bg, color: levelStyle.color }}
-                    >
-                      {item.level}
-                    </span>
-                    <div className="question-row__text">
-                      <div className="question-row__prompt">{item.question}</div>
-                      <div className="question-row__type">
-                        {item.chapter} · {item.type}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="question-row__right">
-                    <span className="question-row__time">{item.duration} dtk</span>
-                    <button
-                      type="button"
-                      className="btn-edit-question"
-                      onClick={() => setQuestionModal({ open: true, editing: item })}
-                    >
-                      Edit
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <BankSoalView
+          quizzes={quizzes}
+          questions={questions}
+          levelStyles={LEVEL_STYLES}
+          selectedQuizId={selectedQuizId}
+          onSelectQuiz={setSelectedQuizId}
+          onOpenAddQuestion={(quizId) =>
+            setQuestionModal({
+              open: true,
+              editing: null,
+              defaultQuizId: quizId || selectedQuizId || quizzes[0]?.id,
+            })
+          }
+          onOpenEditQuestion={(item) =>
+            setQuestionModal({ open: true, editing: item, defaultQuizId: item.quizId })
+          }
+          onDeleteQuestion={handleDeleteQuestion}
+          onOpenAddQuiz={() => setQuizModal({ open: true, editing: null })}
+          onOpenEditQuiz={(quiz) => setQuizModal({ open: true, editing: quiz })}
+          onDeleteQuiz={handleDeleteQuiz}
+          onUseQuizInSession={(quiz) =>
+            setSessionModal({ open: true, modeId: 'speed-clash', chapter: quiz.title })
+          }
+        />
       );
     }
 
@@ -428,18 +495,20 @@ export default function App() {
     );
   };
 
+  const isFullWidthView = activeNav === 'bank-soal';
+
   return (
     <div className="app-viewport">
-      <div className="dashboard-shell">
+      <div className={`dashboard-shell ${isFullWidthView ? 'dashboard-shell--full' : ''}`}>
         <Sidebar
           activeNav={activeNav}
-          onSelectNav={setActiveNav}
+          onSelectNav={handleSelectNav}
           teacher={teacher}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className="main-content">
+        <main className={`main-content ${isFullWidthView ? 'main-content--full' : ''}`}>
           <div className="mobile-topbar">
             <button
               type="button"
@@ -455,18 +524,21 @@ export default function App() {
           {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
         </main>
 
-        <RightPanel
-          notifications={notifications}
-          invitations={invitations}
-          onAcceptInvitation={handleAcceptInvitation}
-          onNavigate={setActiveNav}
-        />
+        {!isFullWidthView && (
+          <RightPanel
+            notifications={notifications}
+            invitations={invitations}
+            onAcceptInvitation={handleAcceptInvitation}
+            onNavigate={handleSelectNav}
+          />
+        )}
       </div>
 
       {sessionModal.open && (
         <SessionModal
           initialModeId={sessionModal.modeId}
-          onClose={() => setSessionModal({ open: false, modeId: null })}
+          initialChapter={sessionModal.chapter}
+          onClose={() => setSessionModal({ open: false, modeId: null, chapter: null })}
           onLaunch={handleLaunchSession}
         />
       )}
@@ -474,8 +546,18 @@ export default function App() {
       {questionModal.open && (
         <QuestionModal
           editingQuestion={questionModal.editing}
-          onClose={() => setQuestionModal({ open: false, editing: null })}
+          quizzes={quizzes}
+          defaultQuizId={questionModal.defaultQuizId}
+          onClose={() => setQuestionModal({ open: false, editing: null, defaultQuizId: null })}
           onSave={handleSaveQuestion}
+        />
+      )}
+
+      {quizModal.open && (
+        <QuizModal
+          editingQuiz={quizModal.editing}
+          onClose={() => setQuizModal({ open: false, editing: null })}
+          onSave={handleSaveQuiz}
         />
       )}
 
