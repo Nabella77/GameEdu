@@ -7,6 +7,7 @@ import {
   QuestionBankIcon,
   StarOutlineIcon,
 } from './components/Icons';
+import KelasSiswaView from './components/KelasSiswaView';
 import { QuestionModal, QuizModal, SessionModal } from './components/Modals';
 import RightPanel from './components/RightPanel';
 import SesiGameView from './components/SesiGameView';
@@ -47,6 +48,7 @@ export default function App() {
   const [selectedQuizId, setSelectedQuizId] = useState(INITIAL_QUIZZES[0].id);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
   const [sessions, setSessions] = useState(INITIAL_SESSIONS);
+  const [classes, setClasses] = useState(CLASS_LIST);
   const [importTask, setImportTask] = useState(INITIAL_IMPORT);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
@@ -505,39 +507,11 @@ export default function App() {
 
     if (activeNav === 'kelas-siswa') {
       return (
-        <section className="questions-card">
-          <div className="questions-card__header">
-            <h2 className="questions-card__title">Daftar kelas & siswa</h2>
-            <button type="button" className="btn-add-question" onClick={() => setActiveNav('beranda')}>
-              Kembali ke Beranda
-            </button>
-          </div>
-          <div className="question-list">
-            {CLASS_LIST.map((cls) => (
-              <div key={cls.id} className="question-row">
-                <div className="question-row__left">
-                  <span className="level-badge" style={{ backgroundColor: '#EBF0FE', color: '#2563EB' }}>
-                    {cls.students}
-                  </span>
-                  <div className="question-row__text">
-                    <div className="question-row__prompt">{cls.name}</div>
-                    <div className="question-row__type">Mode terakhir: {cls.lastGame}</div>
-                  </div>
-                </div>
-                <div className="question-row__right">
-                  <span className="question-row__time">Rata-rata {cls.avgScore}</span>
-                  <button
-                    type="button"
-                    className="btn-edit-question"
-                    onClick={() => setSessionModal({ open: true, modeId: 'speed-clash' })}
-                  >
-                    Mainkan
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <KelasSiswaView
+          classes={classes}
+          onUpdateClasses={setClasses}
+          onNotify={showToast}
+        />
       );
     }
 
@@ -560,7 +534,8 @@ export default function App() {
     );
   };
 
-  const isFullWidthView = activeNav === 'bank-soal' || activeNav === 'sesi-game';
+  const isFullWidthView =
+    activeNav === 'bank-soal' || activeNav === 'sesi-game' || activeNav === 'kelas-siswa';
 
   return (
     <div className="app-viewport">
@@ -604,6 +579,7 @@ export default function App() {
           initialModeId={sessionModal.modeId}
           initialChapter={sessionModal.chapter}
           editingSession={sessionModal.editing}
+          classes={classes}
           onClose={() =>
             setSessionModal({ open: false, modeId: null, chapter: null, editing: null })
           }
