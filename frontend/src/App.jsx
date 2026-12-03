@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import CreateSessionView from './components/CreateSessionView';
 import HeroBanner from './components/HeroBanner';
 import {
   CheckIcon,
@@ -6,7 +7,7 @@ import {
   QuestionBankIcon,
   StarOutlineIcon,
 } from './components/Icons';
-import { QuestionModal, SessionModal } from './components/Modals';
+import { QuestionModal } from './components/Modals';
 import RightPanel from './components/RightPanel';
 import SesiGameView from './components/SesiGameView';
 import Sidebar from './components/Sidebar';
@@ -39,9 +40,30 @@ export default function App() {
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
 
-  const [sessionModal, setSessionModal] = useState({ open: false, modeId: null, editing: null });
+  const [sessionEditor, setSessionEditor] = useState({
+    open: false,
+    modeId: null,
+    className: null,
+    editing: null,
+    returnNav: 'sesi-game',
+  });
   const [questionModal, setQuestionModal] = useState({ open: false, editing: null });
   const [toast, setToast] = useState(null);
+
+  const openSessionEditor = ({
+    modeId = 'speed-clash',
+    className = null,
+    editing = null,
+    returnNav = activeNav,
+  } = {}) => {
+    setSessionEditor({
+      open: true,
+      modeId,
+      className,
+      editing,
+      returnNav,
+    });
+  };
 
   const teacher = {
     initials: 'RZ',
@@ -105,7 +127,14 @@ export default function App() {
         ...prev,
       ];
     });
-    setSessionModal({ open: false, modeId: null, editing: null });
+    setSessionEditor({
+      open: false,
+      modeId: null,
+      className: null,
+      editing: null,
+      returnNav: 'sesi-game',
+    });
+    setActiveNav('sesi-game');
     if (!savedSession.isEdit) {
       setNotifications((prev) => [
         {
@@ -119,8 +148,8 @@ export default function App() {
     }
     showToast(
       savedSession.isEdit
-        ? `Sesi "${savedSession.title}" diperbarui`
-        : `Sesi "${savedSession.title}" dibuat untuk ${savedSession.className}`
+        ? `Sesi "${savedSession.title}" ditampilkan di smartboard`
+        : `Sesi "${savedSession.title}" ditampilkan di smartboard (${savedSession.className})`
     );
   };
 
@@ -158,7 +187,7 @@ export default function App() {
       showToast(`Menampilkan laporan untuk "${session.title}"`);
       return;
     }
-    setSessionModal({ open: true, modeId: null, editing: session });
+    openSessionEditor({ editing: session, returnNav: 'sesi-game' });
   };
 
   const handleSaveQuestion = (saved) => {
@@ -190,7 +219,7 @@ export default function App() {
 
   const renderBeranda = () => (
     <>
-      <HeroBanner onCreateSession={() => setSessionModal({ open: true, modeId: 'speed-clash' })} />
+      <HeroBanner onCreateSession={() => openSessionEditor({ modeId: 'speed-clash', returnNav: 'beranda' })} />
 
       {/* 3 Stats Cards */}
       <section className="stats-grid" aria-label="Ringkasan bank soal">
@@ -268,7 +297,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn-use-mode"
-                onClick={() => setSessionModal({ open: true, modeId: mode.id })}
+                onClick={() => openSessionEditor({ modeId: mode.id, returnNav: 'beranda' })}
               >
                 Pakai
               </button>
@@ -422,8 +451,8 @@ export default function App() {
       return (
         <SesiGameView
           sessions={sessions}
-          onCreateSession={() => setSessionModal({ open: true, modeId: 'speed-clash', editing: null })}
-          onEditSession={(session) => setSessionModal({ open: true, modeId: null, editing: session })}
+          onCreateSession={() => openSessionEditor({ modeId: 'speed-clash', returnNav: 'sesi-game' })}
+          onEditSession={(session) => openSessionEditor({ editing: session, returnNav: 'sesi-game' })}
           onDuplicateSession={handleDuplicateSession}
           onDeleteSession={handleDeleteSession}
           onPrimaryAction={handleSessionPrimaryAction}
@@ -457,7 +486,7 @@ export default function App() {
                   <button
                     type="button"
                     className="btn-edit-question"
-                    onClick={() => setSessionModal({ open: true, modeId: 'speed-clash' })}
+                    onClick={() => openSessionEditor({ modeId: 'speed-clash', className: cls.name, returnNav: 'kelas-siswa' })}
                   >
                     Mainkan
                   </button>
@@ -488,52 +517,73 @@ export default function App() {
     );
   };
 
+  const BACK_LABELS = {
+    beranda: 'beranda',
+    'bank-soal': 'bank soal',
+    'sesi-game': 'sesi game',
+    'kelas-siswa': 'kelas & siswa',
+    laporan: 'laporan',
+    pengaturan: 'pengaturan',
+  };
+
   const showRightPanel = activeNav !== 'sesi-game';
 
   return (
     <div className="app-viewport">
-      <div className={`dashboard-shell ${showRightPanel ? '' : 'dashboard-shell--two-col'}`}>
-        <Sidebar
-          activeNav={activeNav}
-          onSelectNav={setActiveNav}
-          teacher={teacher}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
+      {sessionEditor.open ? (
+        <CreateSessionView
+          initialModeId={sessionEditor.modeId}
+          initialClassName={sessionEditor.className}
+          editingSession={sessionEditor.editing}
+          backLabel={BACK_LABELS[sessionEditor.returnNav] || 'sesi game'}
+          onBack={() => {
+            const targetNav = sessionEditor.returnNav || 'sesi-game';
+            setSessionEditor({
+              open: false,
+              modeId: null,
+              className: null,
+              editing: null,
+              returnNav: 'sesi-game',
+            });
+            setActiveNav(targetNav);
+          }}
+          onSubmitSession={handleLaunchSession}
         />
-
-        <main className="main-content">
-          <div className="mobile-topbar">
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka menu navigasi"
-            >
-              <MenuIcon />
-            </button>
-            <span className="mobile-topbar__title">DOLAN</span>
-          </div>
-
-          {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
-        </main>
-
-        {showRightPanel && (
-          <RightPanel
-            notifications={notifications}
-            invitations={invitations}
-            onAcceptInvitation={handleAcceptInvitation}
-            onNavigate={setActiveNav}
+      ) : (
+        <div className={`dashboard-shell ${showRightPanel ? '' : 'dashboard-shell--two-col'}`}>
+          <Sidebar
+            activeNav={activeNav}
+            onSelectNav={setActiveNav}
+            teacher={teacher}
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
           />
-        )}
-      </div>
 
-      {sessionModal.open && (
-        <SessionModal
-          initialModeId={sessionModal.modeId}
-          editingSession={sessionModal.editing}
-          onClose={() => setSessionModal({ open: false, modeId: null, editing: null })}
-          onLaunch={handleLaunchSession}
-        />
+          <main className="main-content">
+            <div className="mobile-topbar">
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Buka menu navigasi"
+              >
+                <MenuIcon />
+              </button>
+              <span className="mobile-topbar__title">DOLAN</span>
+            </div>
+
+            {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
+          </main>
+
+          {showRightPanel && (
+            <RightPanel
+              notifications={notifications}
+              invitations={invitations}
+              onAcceptInvitation={handleAcceptInvitation}
+              onNavigate={setActiveNav}
+            />
+          )}
+        </div>
       )}
 
       {questionModal.open && (

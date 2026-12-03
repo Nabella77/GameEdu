@@ -32,6 +32,53 @@ export const SESSION_TEMPLATES = [
   { id: 'territory-grid', name: 'Territory Grid', tone: 'blue' },
 ];
 
+export const CREATE_SESSION_TEMPLATES = [
+  {
+    id: 'speed-clash',
+    name: 'Speed Clash',
+    badge: 'MVP',
+    description: 'Tercepat menjawab benar dapat poin terbanyak. Buzzer di HP siswa.',
+    meta: 'C1–C3 · individu',
+    disabled: false,
+  },
+  {
+    id: 'territory-grid',
+    name: 'Territory Grid',
+    badge: 'Bonus',
+    description: 'Tim merebut petak papan di smartboard. Petak sulit bernilai lebih tinggi.',
+    meta: 'C2–C5 · tim',
+    disabled: false,
+  },
+  {
+    id: 'coin-wager',
+    name: 'Coin Wager',
+    badge: 'Semester depan',
+    description: 'Siswa mempertaruhkan koin sesuai keyakinan sebelum jawaban dibuka.',
+    meta: 'C4–C5 · metakognisi',
+    disabled: true,
+  },
+];
+
+export const CHAPTER_OPTIONS = [
+  'Bab 3 · Barisan dan deret',
+  'Bab 2 · Fungsi',
+  'Bab 1 · Eksponen dan logaritma',
+  'Sistem gerak manusia',
+];
+
+export const GAME_PLAY_MODES = [
+  {
+    id: 'latihan',
+    name: 'Latihan',
+    label: 'Latihan · semua siswa main sampai akhir',
+  },
+  {
+    id: 'arena',
+    name: 'Arena',
+    label: 'Arena · eliminasi + revival',
+  },
+];
+
 export const INITIAL_SESSIONS = [
   {
     id: 'ses-1',
