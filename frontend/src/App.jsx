@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import BankSoalView from './components/BankSoalView';
+import CreateSessionView from './components/CreateSessionView';
 import HeroBanner from './components/HeroBanner';
 import {
   CheckIcon,
@@ -9,7 +10,7 @@ import {
 } from './components/Icons';
 import KelasSiswaView from './components/KelasSiswaView';
 import LaporanView from './components/LaporanView';
-import { QuestionModal, QuizModal, SessionModal } from './components/Modals';
+import { QuestionModal, QuizModal } from './components/Modals';
 import PengaturanView from './components/PengaturanView';
 import RightPanel from './components/RightPanel';
 import SesiGameView from './components/SesiGameView';
@@ -55,11 +56,13 @@ export default function App() {
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
 
-  const [sessionModal, setSessionModal] = useState({
+  const [sessionEditor, setSessionEditor] = useState({
     open: false,
     modeId: null,
+    className: null,
     chapter: null,
     editing: null,
+    returnNav: 'sesi-game',
   });
   const [questionModal, setQuestionModal] = useState({
     open: false,
@@ -85,6 +88,23 @@ export default function App() {
     if (window.location.hash !== `#${navId}`) {
       window.history.replaceState(null, '', `#${navId}`);
     }
+  };
+
+  const openSessionEditor = ({
+    modeId = 'speed-clash',
+    className = null,
+    chapter = null,
+    editing = null,
+    returnNav = activeNav,
+  } = {}) => {
+    setSessionEditor({
+      open: true,
+      modeId,
+      className,
+      chapter,
+      editing,
+      returnNav,
+    });
   };
 
   const [teacher, setTeacher] = useState({
@@ -160,7 +180,15 @@ export default function App() {
         ...prev,
       ];
     });
-    setSessionModal({ open: false, modeId: null, chapter: null, editing: null });
+    setSessionEditor({
+      open: false,
+      modeId: null,
+      className: null,
+      chapter: null,
+      editing: null,
+      returnNav: 'sesi-game',
+    });
+    handleSelectNav('sesi-game');
     if (!savedSession.isEdit) {
       setNotifications((prev) => [
         {
@@ -174,8 +202,8 @@ export default function App() {
     }
     showToast(
       savedSession.isEdit
-        ? `Sesi "${savedSession.title}" diperbarui`
-        : `Sesi "${savedSession.title}" dibuat untuk ${savedSession.className}`
+        ? `Sesi "${savedSession.title}" ditampilkan di smartboard`
+        : `Sesi "${savedSession.title}" ditampilkan di smartboard (${savedSession.className})`
     );
   };
 
@@ -213,7 +241,7 @@ export default function App() {
       showToast(`Menampilkan laporan untuk "${session.title}"`);
       return;
     }
-    setSessionModal({ open: true, modeId: null, chapter: null, editing: session });
+    openSessionEditor({ editing: session, returnNav: 'sesi-game' });
   };
 
   const handleSaveQuestion = (saved) => {
@@ -286,7 +314,7 @@ export default function App() {
 
   const renderBeranda = () => (
     <>
-      <HeroBanner onCreateSession={() => setSessionModal({ open: true, modeId: 'speed-clash' })} />
+      <HeroBanner onCreateSession={() => openSessionEditor({ modeId: 'speed-clash', returnNav: 'beranda' })} />
 
       {/* 3 Stats Cards */}
       <section className="stats-grid" aria-label="Ringkasan bank soal">
@@ -364,7 +392,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn-use-mode"
-                onClick={() => setSessionModal({ open: true, modeId: mode.id })}
+                onClick={() => openSessionEditor({ modeId: mode.id, returnNav: 'beranda' })}
               >
                 Pakai
               </button>
@@ -489,7 +517,7 @@ export default function App() {
           onOpenEditQuiz={(quiz) => setQuizModal({ open: true, editing: quiz })}
           onDeleteQuiz={handleDeleteQuiz}
           onUseQuizInSession={(quiz) =>
-            setSessionModal({ open: true, modeId: 'speed-clash', chapter: quiz.title })
+            openSessionEditor({ modeId: 'speed-clash', chapter: quiz.title, returnNav: 'bank-soal' })
           }
         />
       );
@@ -499,8 +527,8 @@ export default function App() {
       return (
         <SesiGameView
           sessions={sessions}
-          onCreateSession={() => setSessionModal({ open: true, modeId: 'speed-clash', editing: null })}
-          onEditSession={(session) => setSessionModal({ open: true, modeId: null, editing: session })}
+          onCreateSession={() => openSessionEditor({ modeId: 'speed-clash', returnNav: 'sesi-game' })}
+          onEditSession={(session) => openSessionEditor({ editing: session, returnNav: 'sesi-game' })}
           onDuplicateSession={handleDuplicateSession}
           onDeleteSession={handleDeleteSession}
           onPrimaryAction={handleSessionPrimaryAction}
@@ -531,6 +559,15 @@ export default function App() {
     );
   };
 
+  const BACK_LABELS = {
+    beranda: 'beranda',
+    'bank-soal': 'bank soal',
+    'sesi-game': 'sesi game',
+    'kelas-siswa': 'kelas & siswa',
+    laporan: 'laporan',
+    pengaturan: 'pengaturan',
+  };
+
   const isFullWidthView =
     activeNav === 'bank-soal' ||
     activeNav === 'sesi-game' ||
@@ -540,52 +577,63 @@ export default function App() {
 
   return (
     <div className="app-viewport">
-      <div className={`dashboard-shell ${isFullWidthView ? 'dashboard-shell--full' : ''}`}>
-        <Sidebar
-          activeNav={activeNav}
-          onSelectNav={handleSelectNav}
-          teacher={teacher}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-        />
-
-        <main className={`main-content ${isFullWidthView ? 'main-content--full' : ''}`}>
-          <div className="mobile-topbar">
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka menu navigasi"
-            >
-              <MenuIcon />
-            </button>
-            <span className="mobile-topbar__title">DOLAN</span>
-          </div>
-
-          {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
-        </main>
-
-        {!isFullWidthView && (
-          <RightPanel
-            notifications={notifications}
-            invitations={invitations}
-            onAcceptInvitation={handleAcceptInvitation}
-            onNavigate={handleSelectNav}
-          />
-        )}
-      </div>
-
-      {sessionModal.open && (
-        <SessionModal
-          initialModeId={sessionModal.modeId}
-          initialChapter={sessionModal.chapter}
-          editingSession={sessionModal.editing}
+      {sessionEditor.open ? (
+        <CreateSessionView
+          initialModeId={sessionEditor.modeId}
+          initialClassName={sessionEditor.className}
+          initialChapter={sessionEditor.chapter}
+          editingSession={sessionEditor.editing}
           classes={classes}
-          onClose={() =>
-            setSessionModal({ open: false, modeId: null, chapter: null, editing: null })
-          }
-          onLaunch={handleLaunchSession}
+          backLabel={BACK_LABELS[sessionEditor.returnNav] || 'sesi game'}
+          onBack={() => {
+            const targetNav = sessionEditor.returnNav || 'sesi-game';
+            setSessionEditor({
+              open: false,
+              modeId: null,
+              className: null,
+              chapter: null,
+              editing: null,
+              returnNav: 'sesi-game',
+            });
+            handleSelectNav(targetNav);
+          }}
+          onSubmitSession={handleLaunchSession}
         />
+      ) : (
+        <div className={`dashboard-shell ${isFullWidthView ? 'dashboard-shell--full' : ''}`}>
+          <Sidebar
+            activeNav={activeNav}
+            onSelectNav={handleSelectNav}
+            teacher={teacher}
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+          />
+
+          <main className={`main-content ${isFullWidthView ? 'main-content--full' : ''}`}>
+            <div className="mobile-topbar">
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Buka menu navigasi"
+              >
+                <MenuIcon />
+              </button>
+              <span className="mobile-topbar__title">DOLAN</span>
+            </div>
+
+            {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
+          </main>
+
+          {!isFullWidthView && (
+            <RightPanel
+              notifications={notifications}
+              invitations={invitations}
+              onAcceptInvitation={handleAcceptInvitation}
+              onNavigate={handleSelectNav}
+            />
+          )}
+        </div>
       )}
 
       {questionModal.open && (
