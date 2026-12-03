@@ -8,6 +8,7 @@ import {
 } from './components/Icons';
 import LaporanView from './components/LaporanView';
 import { QuestionModal, SessionModal } from './components/Modals';
+import PengaturanView from './components/PengaturanView';
 import RightPanel from './components/RightPanel';
 import Sidebar from './components/Sidebar';
 import {
@@ -41,12 +42,13 @@ export default function App() {
   const [questionModal, setQuestionModal] = useState({ open: false, editing: null });
   const [toast, setToast] = useState(null);
 
-  const teacher = {
+  const [teacher, setTeacher] = useState({
     initials: 'RZ',
     name: '[Nama Guru]',
     subject: 'Matematika · SMA',
     school: '[Nama]',
-  };
+    email: 'guru@sekolah.sch.id',
+  });
 
   const stats = useMemo(() => {
     const baseExtra = questions.length - INITIAL_QUESTIONS.length;
@@ -415,25 +417,19 @@ export default function App() {
     }
 
     return (
-      <section className="questions-card">
-        <div className="questions-card__header">
-          <h2 className="questions-card__title">Pengaturan akun guru</h2>
-          <button type="button" className="btn-add-question" onClick={() => setActiveNav('beranda')}>
-            Kembali ke Beranda
-          </button>
-        </div>
-        <p className="secondary-note">
-          {`Profil aktif: ${teacher.name} (${teacher.subject} · ${teacher.school}). Smartboard Ruang XI IPA 2 terhubung.`}
-        </p>
-      </section>
+      <PengaturanView
+        teacher={teacher}
+        onUpdateTeacher={setTeacher}
+        onNotify={showToast}
+      />
     );
   };
 
-  const isLaporan = activeNav === 'laporan';
+  const isWidePage = activeNav === 'laporan' || activeNav === 'pengaturan';
 
   return (
     <div className="app-viewport">
-      <div className={`dashboard-shell ${isLaporan ? 'dashboard-shell--two-col' : ''}`}>
+      <div className={`dashboard-shell ${isWidePage ? 'dashboard-shell--two-col' : ''}`}>
         <Sidebar
           activeNav={activeNav}
           onSelectNav={setActiveNav}
@@ -442,7 +438,7 @@ export default function App() {
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className={`main-content ${isLaporan ? 'main-content--wide' : ''}`}>
+        <main className={`main-content ${isWidePage ? 'main-content--wide' : ''}`}>
           <div className="mobile-topbar">
             <button
               type="button"
@@ -458,7 +454,7 @@ export default function App() {
           {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
         </main>
 
-        {!isLaporan && (
+        {!isWidePage && (
           <RightPanel
             notifications={notifications}
             invitations={invitations}
