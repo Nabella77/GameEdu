@@ -26,6 +26,60 @@ export const INITIAL_GAME_MODES = [
   },
 ];
 
+export const SESSION_TEMPLATES = [
+  { id: 'speed-clash', name: 'Speed Clash', tone: 'orange' },
+  { id: 'rebut-sawah', name: 'Rebut Sawah', tone: 'green' },
+  { id: 'territory-grid', name: 'Territory Grid', tone: 'blue' },
+];
+
+export const INITIAL_SESSIONS = [
+  {
+    id: 'ses-1',
+    title: 'Pemanasan Bab 3',
+    subtitle: 'Bab 3 · Barisan dan deret · mode Latihan',
+    template: 'Speed Clash',
+    className: 'XI IPA 2',
+    schedule: 'Hari ini, 07.30',
+    status: 'berlangsung',
+  },
+  {
+    id: 'ses-2',
+    title: 'Turnamen fungsi',
+    subtitle: 'Bab 2 · Fungsi · mode Arena',
+    template: 'Rebut Sawah',
+    className: 'XI IPA 1',
+    schedule: 'Kamis 3 Des, 09.00',
+    status: 'terjadwal',
+  },
+  {
+    id: 'ses-3',
+    title: 'Remedial Bab 3',
+    subtitle: 'Bab 3 · Barisan dan deret · mode Latihan',
+    template: 'Speed Clash',
+    className: 'XI IPA 2',
+    schedule: 'Jumat 4 Des, 10.15',
+    status: 'terjadwal',
+  },
+  {
+    id: 'ses-4',
+    title: 'Kuis gerak manusia',
+    subtitle: 'Sistem gerak manusia · mode Latihan',
+    template: 'Speed Clash',
+    className: 'XI IPA 1',
+    schedule: 'Senin 30 Nov, 08.00',
+    status: 'selesai',
+  },
+  {
+    id: 'ses-5',
+    title: 'Rebut Sawah eksponen',
+    subtitle: 'Bab 1 · Eksponen dan logaritma · mode Arena',
+    template: 'Rebut Sawah',
+    className: 'XI IPA 1',
+    schedule: 'Belum dijadwalkan',
+    status: 'draf',
+  },
+];
+
 export const INITIAL_QUESTIONS = [
   {
     id: 'q-1',

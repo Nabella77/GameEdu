@@ -1,18 +1,37 @@
 import { useState } from 'react';
-import { CLASS_LIST, INITIAL_GAME_MODES } from '../data/dashboardData';
+import { CLASS_LIST, SESSION_TEMPLATES } from '../data/dashboardData';
 
-export function SessionModal({ initialModeId, onClose, onLaunch }) {
-  const [selectedMode, setSelectedMode] = useState(initialModeId || 'speed-clash');
-  const [selectedClass, setSelectedClass] = useState(CLASS_LIST[1].name);
-  const [chapter, setChapter] = useState('Bab 3 · Barisan dan deret');
+export function SessionModal({ initialModeId, editingSession, onClose, onLaunch }) {
+  const defaultTemplate =
+    editingSession?.template ||
+    SESSION_TEMPLATES.find((t) => t.id === initialModeId)?.name ||
+    'Speed Clash';
+
+  const [title, setTitle] = useState(editingSession?.title || '');
+  const [selectedTemplate, setSelectedTemplate] = useState(defaultTemplate);
+  const [selectedClass, setSelectedClass] = useState(
+    editingSession?.className || CLASS_LIST[1].name
+  );
+  const [chapter, setChapter] = useState(
+    editingSession?.subtitle || 'Bab 3 · Barisan dan deret · mode Latihan'
+  );
+  const [schedule, setSchedule] = useState(editingSession?.schedule || 'Hari ini, 08.00');
+  const [status, setStatus] = useState(editingSession?.status || 'terjadwal');
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const modeObj = INITIAL_GAME_MODES.find((m) => m.id === selectedMode);
+    const resolvedTitle = title.trim() || `Sesi ${selectedTemplate}`;
     onLaunch({
-      modeName: modeObj ? modeObj.name : 'Speed Clash',
+      id: editingSession?.id || `ses-${Date.now()}`,
+      title: resolvedTitle,
+      subtitle: chapter.trim() || 'Bab 3 · Barisan dan deret · mode Latihan',
+      template: selectedTemplate,
+      modeName: selectedTemplate,
       className: selectedClass,
-      chapter,
+      chapter: chapter.trim() || 'Bab 3 · Barisan dan deret',
+      schedule: status === 'draf' && !schedule.trim() ? 'Belum dijadwalkan' : schedule.trim() || 'Belum dijadwalkan',
+      status,
+      isEdit: Boolean(editingSession),
     });
   };
 
@@ -21,7 +40,7 @@ export function SessionModal({ initialModeId, onClose, onLaunch }) {
       <div className="modal-card">
         <div className="modal-header">
           <h3 id="session-modal-title" className="modal-title">
-            Buat sesi game baru
+            {editingSession ? 'Edit sesi game' : 'Buat sesi game baru'}
           </h3>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup">
             ×
@@ -30,29 +49,44 @@ export function SessionModal({ initialModeId, onClose, onLaunch }) {
 
         <form onSubmit={handleSubmit} className="modal-form">
           <label className="form-field">
-            <span>Mode permainan</span>
-            <select value={selectedMode} onChange={(e) => setSelectedMode(e.target.value)}>
-              {INITIAL_GAME_MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} — {m.description}
-                </option>
-              ))}
-            </select>
+            <span>Nama sesi</span>
+            <input
+              type="text"
+              placeholder="Contoh: Pemanasan Bab 3"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
           </label>
 
-          <label className="form-field">
-            <span>Pilih kelas</span>
-            <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
-              {CLASS_LIST.map((c) => (
-                <option key={c.id} value={c.name}>
-                  {c.name} ({c.students} siswa)
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="form-row-2">
+            <label className="form-field">
+              <span>Template game</span>
+              <select
+                value={selectedTemplate}
+                onChange={(e) => setSelectedTemplate(e.target.value)}
+              >
+                {SESSION_TEMPLATES.map((t) => (
+                  <option key={t.id} value={t.name}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="form-field">
+              <span>Pilih kelas</span>
+              <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
+                {CLASS_LIST.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name} ({c.students} siswa)
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           <label className="form-field">
-            <span>Bab materi</span>
+            <span>Kuis & mode materi</span>
             <input
               type="text"
               value={chapter}
@@ -61,12 +95,34 @@ export function SessionModal({ initialModeId, onClose, onLaunch }) {
             />
           </label>
 
+          <div className="form-row-2">
+            <label className="form-field">
+              <span>Jadwal</span>
+              <input
+                type="text"
+                placeholder="Contoh: Kamis 3 Des, 09.00"
+                value={schedule}
+                onChange={(e) => setSchedule(e.target.value)}
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Status sesi</span>
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="berlangsung">Berlangsung</option>
+                <option value="terjadwal">Terjadwal</option>
+                <option value="draf">Draf</option>
+                <option value="selesai">Selesai</option>
+              </select>
+            </label>
+          </div>
+
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>
               Batal
             </button>
             <button type="submit" className="btn-primary">
-              Mulai sesi
+              {editingSession ? 'Simpan perubahan' : 'Simpan sesi'}
             </button>
           </div>
         </form>
