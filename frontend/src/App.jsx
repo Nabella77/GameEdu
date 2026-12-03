@@ -9,6 +9,7 @@ import {
 } from './components/Icons';
 import { QuestionModal, QuizModal, SessionModal } from './components/Modals';
 import RightPanel from './components/RightPanel';
+import SesiGameView from './components/SesiGameView';
 import Sidebar from './components/Sidebar';
 import {
   CLASS_LIST,
@@ -18,6 +19,7 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_QUESTIONS,
   INITIAL_QUIZZES,
+  INITIAL_SESSIONS,
   NAV_ITEMS,
 } from './data/dashboardData';
 
@@ -44,11 +46,17 @@ export default function App() {
   const [quizzes, setQuizzes] = useState(INITIAL_QUIZZES);
   const [selectedQuizId, setSelectedQuizId] = useState(INITIAL_QUIZZES[0].id);
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
+  const [sessions, setSessions] = useState(INITIAL_SESSIONS);
   const [importTask, setImportTask] = useState(INITIAL_IMPORT);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
 
-  const [sessionModal, setSessionModal] = useState({ open: false, modeId: null, chapter: null });
+  const [sessionModal, setSessionModal] = useState({
+    open: false,
+    modeId: null,
+    chapter: null,
+    editing: null,
+  });
   const [questionModal, setQuestionModal] = useState({
     open: false,
     editing: null,
@@ -117,18 +125,90 @@ export default function App() {
     }, 3200);
   };
 
-  const handleLaunchSession = ({ modeName, className, chapter }) => {
-    setSessionModal({ open: false, modeId: null, chapter: null });
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
-        kind: 'info',
-        title: `Sesi ${modeName} siap`,
-        subtitle: `${className} · ${chapter}`,
-      },
-      ...prev.slice(0, 2),
-    ]);
-    showToast(`Sesi ${modeName} dibuat untuk ${className}`);
+  const handleLaunchSession = (savedSession) => {
+    setSessions((prev) => {
+      if (savedSession.isEdit) {
+        return prev.map((s) =>
+          s.id === savedSession.id
+            ? {
+                id: savedSession.id,
+                title: savedSession.title,
+                subtitle: savedSession.subtitle,
+                template: savedSession.template,
+                className: savedSession.className,
+                schedule: savedSession.schedule,
+                status: savedSession.status,
+              }
+            : s
+        );
+      }
+      return [
+        {
+          id: savedSession.id,
+          title: savedSession.title,
+          subtitle: savedSession.subtitle,
+          template: savedSession.template,
+          className: savedSession.className,
+          schedule: savedSession.schedule,
+          status: savedSession.status,
+        },
+        ...prev,
+      ];
+    });
+    setSessionModal({ open: false, modeId: null, chapter: null, editing: null });
+    if (!savedSession.isEdit) {
+      setNotifications((prev) => [
+        {
+          id: `n-${Date.now()}`,
+          kind: 'info',
+          title: `Sesi ${savedSession.modeName} siap`,
+          subtitle: `${savedSession.className} · ${savedSession.chapter}`,
+        },
+        ...prev.slice(0, 2),
+      ]);
+    }
+    showToast(
+      savedSession.isEdit
+        ? `Sesi "${savedSession.title}" diperbarui`
+        : `Sesi "${savedSession.title}" dibuat untuk ${savedSession.className}`
+    );
+  };
+
+  const handleDuplicateSession = (session) => {
+    const copy = {
+      ...session,
+      id: `ses-${Date.now()}`,
+      title: `${session.title} (Salinan)`,
+      status: 'draf',
+      schedule: 'Belum dijadwalkan',
+    };
+    setSessions((prev) => [copy, ...prev]);
+    showToast(`Sesi "${session.title}" diduplikat sebagai draf`);
+  };
+
+  const handleDeleteSession = (session) => {
+    setSessions((prev) => prev.filter((s) => s.id !== session.id));
+    showToast(`Sesi "${session.title}" dihapus`);
+  };
+
+  const handleSessionPrimaryAction = (session) => {
+    if (session.status === 'berlangsung') {
+      showToast(`Membuka "${session.title}" di smartboard (${session.className})`);
+      return;
+    }
+    if (session.status === 'terjadwal') {
+      setSessions((prev) =>
+        prev.map((s) => (s.id === session.id ? { ...s, status: 'berlangsung', schedule: 'Hari ini, sekarang' } : s))
+      );
+      showToast(`Sesi "${session.title}" dimulai`);
+      return;
+    }
+    if (session.status === 'selesai') {
+      handleSelectNav('laporan');
+      showToast(`Menampilkan laporan untuk "${session.title}"`);
+      return;
+    }
+    setSessionModal({ open: true, modeId: null, chapter: null, editing: session });
   };
 
   const handleSaveQuestion = (saved) => {
@@ -412,29 +492,14 @@ export default function App() {
 
     if (activeNav === 'sesi-game') {
       return (
-        <section className="mode-list">
-          {INITIAL_GAME_MODES.map((mode) => (
-            <article key={mode.id} className="mode-card">
-              <div
-                className="mode-card__badge"
-                style={{ backgroundColor: mode.badgeColor, color: mode.badgeTextColor }}
-              >
-                {mode.code}
-              </div>
-              <div className="mode-card__body">
-                <h2 className="mode-card__title">{mode.name}</h2>
-                <p className="mode-card__desc">{mode.description}</p>
-                <button
-                  type="button"
-                  className="btn-use-mode"
-                  onClick={() => setSessionModal({ open: true, modeId: mode.id })}
-                >
-                  Pakai
-                </button>
-              </div>
-            </article>
-          ))}
-        </section>
+        <SesiGameView
+          sessions={sessions}
+          onCreateSession={() => setSessionModal({ open: true, modeId: 'speed-clash', editing: null })}
+          onEditSession={(session) => setSessionModal({ open: true, modeId: null, editing: session })}
+          onDuplicateSession={handleDuplicateSession}
+          onDeleteSession={handleDeleteSession}
+          onPrimaryAction={handleSessionPrimaryAction}
+        />
       );
     }
 
@@ -495,7 +560,7 @@ export default function App() {
     );
   };
 
-  const isFullWidthView = activeNav === 'bank-soal';
+  const isFullWidthView = activeNav === 'bank-soal' || activeNav === 'sesi-game';
 
   return (
     <div className="app-viewport">
@@ -538,7 +603,10 @@ export default function App() {
         <SessionModal
           initialModeId={sessionModal.modeId}
           initialChapter={sessionModal.chapter}
-          onClose={() => setSessionModal({ open: false, modeId: null, chapter: null })}
+          editingSession={sessionModal.editing}
+          onClose={() =>
+            setSessionModal({ open: false, modeId: null, chapter: null, editing: null })
+          }
           onLaunch={handleLaunchSession}
         />
       )}
