@@ -101,8 +101,67 @@ export const INITIAL_INVITATIONS = [
   },
 ];
 
+export const TEAM_STYLES = {
+  Komering: { bg: '#98A9F8', color: '#1E293B' },
+  Ogan: { bg: '#FDBA74', color: '#1E293B' },
+  Lematang: { bg: '#4CE0C5', color: '#1E293B' },
+  Musi: { bg: '#F9A8D4', color: '#1E293B' },
+};
+
+export const TEAM_OPTIONS = Object.keys(TEAM_STYLES);
+
 export const CLASS_LIST = [
-  { id: 'c-1', name: 'XI IPA 1', students: 34, avgScore: 84, lastGame: 'Territory Grid' },
-  { id: 'c-2', name: 'XI IPA 2', students: 32, avgScore: 88, lastGame: 'Speed Clash' },
-  { id: 'c-3', name: 'XI IPS 1', students: 30, avgScore: 79, lastGame: 'Speed Clash' },
+  {
+    id: 'c-2',
+    name: 'XI IPA 2',
+    subject: 'Matematika',
+    students: 32,
+    joinCode: 'KLS-7Q2',
+    avgScore: 88,
+    lastGame: 'Speed Clash',
+    roster: [
+      { id: 's-1', name: 'Rara Anggraini', nis: '20261040', team: 'Komering', status: 'Aktif' },
+      { id: 's-2', name: 'Dimas Saputra', nis: '20261041', team: 'Ogan', status: 'Aktif' },
+      { id: 's-3', name: 'Salsabila Putri', nis: '20261042', team: 'Lematang', status: 'Aktif' },
+      { id: 's-4', name: 'Fajar Ramadhan', nis: '20261043', team: 'Musi', status: 'Belum login' },
+      { id: 's-5', name: 'Nadia Kusuma', nis: '20261044', team: 'Komering', status: 'Aktif' },
+      { id: 's-6', name: 'Bagas Pratama', nis: '20261045', team: 'Ogan', status: 'Aktif' },
+      { id: 's-7', name: 'Intan Permata', nis: '20261046', team: 'Lematang', status: 'Aktif' },
+      { id: 's-8', name: 'Rizky Maulana', nis: '20261047', team: 'Musi', status: 'Aktif' },
+    ],
+  },
+  {
+    id: 'c-1',
+    name: 'XI IPA 1',
+    subject: 'Matematika',
+    students: 30,
+    joinCode: 'KLS-4M8',
+    avgScore: 84,
+    lastGame: 'Territory Grid',
+    roster: [
+      { id: 's-101', name: 'Alya Nabila', nis: '20261001', team: 'Komering', status: 'Aktif' },
+      { id: 's-102', name: 'Bima Pratama', nis: '20261002', team: 'Ogan', status: 'Aktif' },
+      { id: 's-103', name: 'Citra Lestari', nis: '20261003', team: 'Lematang', status: 'Aktif' },
+      { id: 's-104', name: 'Daffa Kurniawan', nis: '20261004', team: 'Musi', status: 'Aktif' },
+      { id: 's-105', name: 'Eka Wulandari', nis: '20261005', team: 'Komering', status: 'Belum login' },
+      { id: 's-106', name: 'Farhan Hidayat', nis: '20261006', team: 'Ogan', status: 'Aktif' },
+    ],
+  },
+  {
+    id: 'c-3',
+    name: 'XII IPA 1',
+    subject: 'Matematika',
+    students: 31,
+    joinCode: 'KLS-9T5',
+    avgScore: 86,
+    lastGame: 'Speed Clash',
+    roster: [
+      { id: 's-201', name: 'Gita Maharani', nis: '20251011', team: 'Komering', status: 'Aktif' },
+      { id: 's-202', name: 'Hendra Wijaya', nis: '20251012', team: 'Ogan', status: 'Aktif' },
+      { id: 's-203', name: 'Indah Permatasari', nis: '20251013', team: 'Lematang', status: 'Belum login' },
+      { id: 's-204', name: 'Joko Santoso', nis: '20251014', team: 'Musi', status: 'Aktif' },
+      { id: 's-205', name: 'Karina Putri', nis: '20251015', team: 'Komering', status: 'Aktif' },
+      { id: 's-206', name: 'Luthfi Hakim', nis: '20251016', team: 'Lematang', status: 'Aktif' },
+    ],
+  },
 ];

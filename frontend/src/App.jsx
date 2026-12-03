@@ -6,6 +6,7 @@ import {
   QuestionBankIcon,
   StarOutlineIcon,
 } from './components/Icons';
+import KelasSiswaView from './components/KelasSiswaView';
 import { QuestionModal, SessionModal } from './components/Modals';
 import RightPanel from './components/RightPanel';
 import Sidebar from './components/Sidebar';
@@ -32,6 +33,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [questions, setQuestions] = useState(INITIAL_QUESTIONS);
+  const [classes, setClasses] = useState(CLASS_LIST);
   const [importTask, setImportTask] = useState(INITIAL_IMPORT);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
@@ -373,39 +375,11 @@ export default function App() {
 
     if (activeNav === 'kelas-siswa') {
       return (
-        <section className="questions-card">
-          <div className="questions-card__header">
-            <h2 className="questions-card__title">Daftar kelas & siswa</h2>
-            <button type="button" className="btn-add-question" onClick={() => setActiveNav('beranda')}>
-              Kembali ke Beranda
-            </button>
-          </div>
-          <div className="question-list">
-            {CLASS_LIST.map((cls) => (
-              <div key={cls.id} className="question-row">
-                <div className="question-row__left">
-                  <span className="level-badge" style={{ backgroundColor: '#EBF0FE', color: '#2563EB' }}>
-                    {cls.students}
-                  </span>
-                  <div className="question-row__text">
-                    <div className="question-row__prompt">{cls.name}</div>
-                    <div className="question-row__type">Mode terakhir: {cls.lastGame}</div>
-                  </div>
-                </div>
-                <div className="question-row__right">
-                  <span className="question-row__time">Rata-rata {cls.avgScore}</span>
-                  <button
-                    type="button"
-                    className="btn-edit-question"
-                    onClick={() => setSessionModal({ open: true, modeId: 'speed-clash' })}
-                  >
-                    Mainkan
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <KelasSiswaView
+          classes={classes}
+          onUpdateClasses={setClasses}
+          onNotify={showToast}
+        />
       );
     }
 
@@ -428,9 +402,11 @@ export default function App() {
     );
   };
 
+  const showRightPanel = activeNav !== 'kelas-siswa';
+
   return (
     <div className="app-viewport">
-      <div className="dashboard-shell">
+      <div className={`dashboard-shell ${showRightPanel ? '' : 'dashboard-shell--no-right'}`}>
         <Sidebar
           activeNav={activeNav}
           onSelectNav={setActiveNav}
@@ -455,17 +431,20 @@ export default function App() {
           {activeNav === 'beranda' ? renderBeranda() : renderSecondaryView()}
         </main>
 
-        <RightPanel
-          notifications={notifications}
-          invitations={invitations}
-          onAcceptInvitation={handleAcceptInvitation}
-          onNavigate={setActiveNav}
-        />
+        {showRightPanel && (
+          <RightPanel
+            notifications={notifications}
+            invitations={invitations}
+            onAcceptInvitation={handleAcceptInvitation}
+            onNavigate={setActiveNav}
+          />
+        )}
       </div>
 
       {sessionModal.open && (
         <SessionModal
           initialModeId={sessionModal.modeId}
+          classes={classes}
           onClose={() => setSessionModal({ open: false, modeId: null })}
           onLaunch={handleLaunchSession}
         />
