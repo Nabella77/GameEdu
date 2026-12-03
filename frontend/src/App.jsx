@@ -8,7 +8,9 @@ import {
   StarOutlineIcon,
 } from './components/Icons';
 import KelasSiswaView from './components/KelasSiswaView';
+import LaporanView from './components/LaporanView';
 import { QuestionModal, QuizModal, SessionModal } from './components/Modals';
+import PengaturanView from './components/PengaturanView';
 import RightPanel from './components/RightPanel';
 import SesiGameView from './components/SesiGameView';
 import Sidebar from './components/Sidebar';
@@ -85,12 +87,13 @@ export default function App() {
     }
   };
 
-  const teacher = {
+  const [teacher, setTeacher] = useState({
     initials: 'RZ',
     name: '[Nama Guru]',
     subject: 'Matematika · SMA',
     school: '[Nama]',
-  };
+    email: 'guru@sekolah.sch.id',
+  });
 
   const bab3Questions = useMemo(
     () => questions.filter((q) => q.quizId === 'quiz-b3'),
@@ -515,27 +518,25 @@ export default function App() {
       );
     }
 
+    if (activeNav === 'laporan') {
+      return <LaporanView onNotify={showToast} />;
+    }
+
     return (
-      <section className="questions-card">
-        <div className="questions-card__header">
-          <h2 className="questions-card__title">
-            {activeNav === 'laporan' ? 'Laporan aktivitas game' : 'Pengaturan akun guru'}
-          </h2>
-          <button type="button" className="btn-add-question" onClick={() => setActiveNav('beranda')}>
-            Kembali ke Beranda
-          </button>
-        </div>
-        <p className="secondary-note">
-          {activeNav === 'laporan'
-            ? 'Sesi Speed Clash terakhir di XI IPA 2 selesai dengan partisipasi 100% siswa dan rata-rata akurasi 88%.'
-            : `Profil aktif: ${teacher.name} (${teacher.subject} · ${teacher.school}). Smartboard Ruang XI IPA 2 terhubung.`}
-        </p>
-      </section>
+      <PengaturanView
+        teacher={teacher}
+        onUpdateTeacher={setTeacher}
+        onNotify={showToast}
+      />
     );
   };
 
   const isFullWidthView =
-    activeNav === 'bank-soal' || activeNav === 'sesi-game' || activeNav === 'kelas-siswa';
+    activeNav === 'bank-soal' ||
+    activeNav === 'sesi-game' ||
+    activeNav === 'kelas-siswa' ||
+    activeNav === 'laporan' ||
+    activeNav === 'pengaturan';
 
   return (
     <div className="app-viewport">
