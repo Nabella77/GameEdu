@@ -1,0 +1,108 @@
+export const NAV_ITEMS = [
+  { id: 'beranda', label: 'Beranda' },
+  { id: 'bank-soal', label: 'Bank soal' },
+  { id: 'sesi-game', label: 'Sesi game' },
+  { id: 'kelas-siswa', label: 'Kelas & siswa' },
+  { id: 'laporan', label: 'Laporan' },
+  { id: 'pengaturan', label: 'Pengaturan' },
+];
+
+export const INITIAL_GAME_MODES = [
+  {
+    id: 'speed-clash',
+    code: 'SC',
+    name: 'Speed Clash',
+    description: 'Adu cepat menjawab benar. Cocok untuk pemanasan.',
+    badgeColor: '#FDBA74',
+    badgeTextColor: '#1E293B',
+  },
+  {
+    id: 'territory-grid',
+    code: 'TG',
+    name: 'Territory Grid',
+    description: 'Tim merebut petak. Petak sulit bernilai lebih tinggi.',
+    badgeColor: '#98A9F8',
+    badgeTextColor: '#1E293B',
+  },
+];
+
+export const INITIAL_QUESTIONS = [
+  {
+    id: 'q-1',
+    level: 'C2',
+    question: 'Suku ke-5 barisan aritmetika 3, 7, 11, ... adalah?',
+    type: 'Pilihan ganda',
+    duration: 20,
+    chapter: 'Bab 3',
+  },
+  {
+    id: 'q-2',
+    level: 'C3',
+    question: 'Jumlah 10 suku pertama deret 2 + 4 + 6 + ... adalah?',
+    type: 'Pilihan ganda',
+    duration: 30,
+    chapter: 'Bab 3',
+  },
+  {
+    id: 'q-3',
+    level: 'C4',
+    question: 'Tabungan naik Rp5.000 per minggu dari Rp20.000. ...',
+    type: 'Isian singkat',
+    duration: 45,
+    chapter: 'Bab 3',
+  },
+];
+
+export const INITIAL_IMPORT = {
+  id: 'imp-1',
+  fileName: 'bank_soal_bab3_barisan_deret.csv',
+  percent: 65,
+  processed: 13,
+  total: 20,
+};
+
+export const INITIAL_NOTIFICATIONS = [
+  {
+    id: 'n-1',
+    kind: 'success',
+    title: 'Sesi selesai',
+    subtitle: 'Speed Clash · XI IPA 2',
+  },
+  {
+    id: 'n-2',
+    kind: 'warning',
+    title: '6 soal perlu review',
+    subtitle: 'Hasil impor CSV Bab 3',
+  },
+  {
+    id: 'n-3',
+    kind: 'info',
+    title: 'Smartboard terhubung',
+    subtitle: 'Ruang XI IPA 2',
+  },
+];
+
+export const INITIAL_INVITATIONS = [
+  {
+    id: 'inv-1',
+    initials: 'GM',
+    badgeColor: '#F9A8D4',
+    sender: '[Guru Matematika]',
+    message: 'Membagikan 30 soal Bab 2 Fungsi',
+    accepted: false,
+  },
+  {
+    id: 'inv-2',
+    initials: 'GF',
+    badgeColor: '#4CE0C5',
+    sender: '[Guru Fisika]',
+    message: 'Mengajak menyusun soal lintas mapel',
+    accepted: false,
+  },
+];
+
+export const CLASS_LIST = [
+  { id: 'c-1', name: 'XI IPA 1', students: 34, avgScore: 84, lastGame: 'Territory Grid' },
+  { id: 'c-2', name: 'XI IPA 2', students: 32, avgScore: 88, lastGame: 'Speed Clash' },
+  { id: 'c-3', name: 'XI IPS 1', students: 30, avgScore: 79, lastGame: 'Speed Clash' },
+];
