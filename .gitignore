@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Dokumen pembagian tugas lokal & lock file Microsoft Office
+docs/pembagian-tugas/
+~$*.docx
