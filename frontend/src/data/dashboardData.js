@@ -1,3 +1,5 @@
+import { TIM } from '../theme/tokens';
+
 export const NAV_ITEMS = [
   { id: 'beranda', label: 'Beranda' },
   { id: 'bank-soal', label: 'Bank soal' },
@@ -388,10 +390,10 @@ export const INITIAL_INVITATIONS = [
 ];
 
 export const TEAM_STYLES = {
-  Komering: { bg: '#98A9F8', color: '#1E293B' },
-  Ogan: { bg: '#FDBA74', color: '#1E293B' },
-  Lematang: { bg: '#4CE0C5', color: '#1E293B' },
-  Musi: { bg: '#F9A8D4', color: '#1E293B' },
+  [TIM.A.nama]: { bg: TIM.A.bg, color: TIM.A.fg },
+  [TIM.B.nama]: { bg: TIM.B.bg, color: TIM.B.fg },
+  [TIM.C.nama]: { bg: TIM.C.bg, color: TIM.C.fg },
+  [TIM.D.nama]: { bg: TIM.D.bg, color: TIM.D.fg },
 };
 
 export const TEAM_OPTIONS = Object.keys(TEAM_STYLES);

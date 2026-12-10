@@ -50,6 +50,11 @@ export default function CreateSessionView({
     return 'speed-clash';
   };
 
+  const chapterList =
+    initialChapter && !CHAPTER_OPTIONS.includes(initialChapter)
+      ? [initialChapter, ...CHAPTER_OPTIONS]
+      : CHAPTER_OPTIONS;
+
   const [selectedClass, setSelectedClass] = useState(
     editingSession?.className || initialClassName || classes[1]?.name || classes[0]?.name || 'XI IPA 2'
   );
@@ -91,10 +96,6 @@ export default function CreateSessionView({
     });
   };
 
-  const chapterChoices = CHAPTER_OPTIONS.includes(selectedChapter)
-    ? CHAPTER_OPTIONS
-    : [selectedChapter, ...CHAPTER_OPTIONS];
-
   return (
     <div className="create-session-page">
       <form className="create-session-container" onSubmit={handleSubmit}>
@@ -126,7 +127,7 @@ export default function CreateSessionView({
             <label className="create-field">
               <span>Bab</span>
               <select value={selectedChapter} onChange={(e) => setSelectedChapter(e.target.value)}>
-                {chapterChoices.map((ch) => (
+                {chapterList.map((ch) => (
                   <option key={ch} value={ch}>
                     {ch}
                   </option>

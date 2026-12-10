@@ -18,7 +18,14 @@ const NAV_ICONS = {
   pengaturan: SettingsIcon,
 };
 
-export default function Sidebar({ activeNav, onSelectNav, teacher, mobileOpen, onCloseMobile }) {
+export default function Sidebar({
+  activeNav,
+  onSelectNav,
+  teacher,
+  mobileOpen,
+  onCloseMobile,
+  onLogout,
+}) {
   return (
     <>
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
@@ -60,6 +67,11 @@ export default function Sidebar({ activeNav, onSelectNav, teacher, mobileOpen, o
             <span>{teacher.subject}</span>
             <span>{teacher.school}</span>
           </div>
+          {onLogout && (
+            <button type="button" className="btn-sidebar-logout" onClick={onLogout}>
+              Keluar
+            </button>
+          )}
         </div>
       </aside>
     </>

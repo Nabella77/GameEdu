@@ -1,22 +1,60 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  getFilteredReport,
   REPORT_CLASSES,
   REPORT_PERIODS,
   REPORT_QUIZZES,
 } from '../data/reportData';
+import { ambilLaporan } from '../services/api';
 
 export default function LaporanView({ onNotify }) {
   const [selectedClass, setSelectedClass] = useState(REPORT_CLASSES[0]);
   const [selectedQuiz, setSelectedQuiz] = useState(REPORT_QUIZZES[0]);
   const [selectedPeriod, setSelectedPeriod] = useState(REPORT_PERIODS[0]);
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [reviewQuestion, setReviewQuestion] = useState(null);
   const [reviewedIds, setReviewedIds] = useState([]);
 
-  const report = useMemo(
-    () => getFilteredReport({ selectedClass, selectedQuiz, selectedPeriod }),
-    [selectedClass, selectedQuiz, selectedPeriod]
-  );
+  useEffect(() => {
+    let active = true;
+
+    ambilLaporan({ selectedClass, selectedQuiz, selectedPeriod })
+      .then((data) => {
+        if (!active) return;
+        setReport(data);
+        setError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message || 'Gagal memuat data laporan');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedClass, selectedQuiz, selectedPeriod]);
+
+  if (loading && !report) {
+    return (
+      <div className="laporan-page">
+        <div className="api-status-banner api-status-banner--loading">Memuat laporan kelas...</div>
+      </div>
+    );
+  }
+
+  if (error && !report) {
+    return (
+      <div className="laporan-page">
+        <div className="api-status-banner api-status-banner--error" role="alert">
+          {error}
+        </div>
+      </div>
+    );
+  }
 
   const handleExportExcel = () => {
     const lines = [

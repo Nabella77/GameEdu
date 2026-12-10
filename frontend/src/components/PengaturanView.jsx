@@ -1,20 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  ambilDaftarSmartboard,
+  pairingSmartboard,
+  simpanSmartboards,
+} from '../services/api';
 import { MonitorIcon } from './Icons';
-
-const INITIAL_SMARTBOARDS = [
-  {
-    id: 'sb-1',
-    name: 'Smartboard ruang XI IPA 2',
-    statusText: 'Aktif sekarang · terhubung 07.15',
-    connected: true,
-  },
-  {
-    id: 'sb-2',
-    name: 'Smartboard laboratorium',
-    statusText: 'Terakhir dipakai Jumat, 28 Nov',
-    connected: true,
-  },
-];
 
 function ToggleSwitch({ checked, onChange, label }) {
   return (
@@ -37,8 +27,22 @@ export default function PengaturanView({ teacher, onUpdateTeacher, onNotify }) {
   const [subject, setSubject] = useState('Matematika');
   const [school, setSchool] = useState('SMA [Nama Sekolah]');
 
-  const [smartboards, setSmartboards] = useState(INITIAL_SMARTBOARDS);
+  const [smartboards, setSmartboards] = useState([]);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    ambilDaftarSmartboard()
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setSmartboards(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [newRoomName, setNewRoomName] = useState('');
   const [pairCode, setPairCode] = useState('');
 
@@ -77,8 +81,8 @@ export default function PengaturanView({ teacher, onUpdateTeacher, onNotify }) {
   };
 
   const handleToggleSmartboard = (id) => {
-    setSmartboards((prev) =>
-      prev.map((sb) => {
+    setSmartboards((prev) => {
+      const nextList = prev.map((sb) => {
         if (sb.id !== id) return sb;
         const nextConnected = !sb.connected;
         onNotify?.(
@@ -89,24 +93,28 @@ export default function PengaturanView({ teacher, onUpdateTeacher, onNotify }) {
           connected: nextConnected,
           statusText: nextConnected ? 'Aktif sekarang · baru terhubung' : 'Terputus sementara',
         };
-      })
-    );
+      });
+      simpanSmartboards(nextList).catch(() => {});
+      return nextList;
+    });
   };
 
-  const handleConnectSmartboard = (e) => {
+  const handleConnectSmartboard = async (e) => {
     e.preventDefault();
     if (!newRoomName.trim()) return;
-    const item = {
-      id: `sb-${Date.now()}`,
-      name: newRoomName.trim(),
-      statusText: `Aktif sekarang · kode ${pairCode.trim() || '4821'}`,
-      connected: true,
-    };
-    setSmartboards((prev) => [item, ...prev]);
-    setNewRoomName('');
-    setPairCode('');
-    setConnectModalOpen(false);
-    onNotify?.(`${item.name} berhasil dihubungkan`);
+    try {
+      const item = await pairingSmartboard({
+        kodePairing: pairCode.trim() || '482190',
+        namaPerangkat: newRoomName.trim(),
+      });
+      setSmartboards((prev) => [item, ...prev]);
+      setNewRoomName('');
+      setPairCode('');
+      setConnectModalOpen(false);
+      onNotify?.(`${item.name} berhasil dihubungkan`);
+    } catch (err) {
+      onNotify?.(err.message || 'Gagal menghubungkan smartboard');
+    }
   };
 
   const handleExportClassData = () => {
