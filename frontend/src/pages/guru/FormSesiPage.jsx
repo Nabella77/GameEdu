@@ -6,11 +6,20 @@ export default function FormSesiPage() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { sessions, classes, saveSession, pushNotification, showToast, toast } = useGuruData();
+  const {
+    sessions,
+    classes,
+    quizzes,
+    saveSession,
+    pushNotification,
+    showToast,
+    toast,
+  } = useGuruData();
 
   const state = location.state || {};
   const editingSession =
-    state.editingSession || (id ? sessions.find((s) => s.id === id) || null : null);
+    state.editingSession ||
+    (id ? sessions.find((s) => String(s.id) === String(id)) || null : null);
 
   const returnTo = state.returnTo || '/guru/sesi-game';
   const backLabel = state.backLabel || 'sesi game';
@@ -28,7 +37,7 @@ export default function FormSesiPage() {
       }
       showToast(
         savedSession.isEdit
-          ? `Sesi "${saved.title}" ditampilkan di smartboard`
+          ? `Sesi "${saved.title}" diperbarui`
           : `Sesi "${saved.title}" dibuat (kode room ${saved.kodeRoom || 'baru'})`
       );
       navigate('/guru/sesi-game');
@@ -43,8 +52,10 @@ export default function FormSesiPage() {
         initialModeId={state.initialModeId}
         initialClassName={state.initialClassName}
         initialChapter={state.initialChapter}
+        initialQuizId={state.initialQuizId}
         editingSession={editingSession}
         classes={classes}
+        quizzes={quizzes}
         backLabel={backLabel}
         onBack={() => navigate(returnTo)}
         onSubmitSession={handleSubmitSession}

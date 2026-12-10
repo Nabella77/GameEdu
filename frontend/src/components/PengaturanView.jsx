@@ -22,10 +22,10 @@ function ToggleSwitch({ checked, onChange, label }) {
 }
 
 export default function PengaturanView({ teacher, onUpdateTeacher, onNotify }) {
-  const [fullName, setFullName] = useState(teacher.name);
-  const [email, setEmail] = useState(teacher.email || 'guru@sekolah.sch.id');
-  const [subject, setSubject] = useState('Matematika');
-  const [school, setSchool] = useState('SMA [Nama Sekolah]');
+  const [fullName, setFullName] = useState(teacher.name || '');
+  const [email, setEmail] = useState(teacher.email || '');
+  const [subject, setSubject] = useState(teacher.mapel || 'Matematika');
+  const [school, setSchool] = useState(teacher.school || teacher.sekolah || '');
 
   const [smartboards, setSmartboards] = useState([]);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
@@ -60,24 +60,24 @@ export default function PengaturanView({ teacher, onUpdateTeacher, onNotify }) {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const trimmed = fullName.trim() || '[Nama Guru]';
-    const words = trimmed.replace(/[^a-zA-Z\s]/g, '').trim().split(/\s+/).filter(Boolean);
-    const computedInitials =
-      words.length >= 2
-        ? `${words[0][0]}${words[1][0]}`.toUpperCase()
-        : teacher.initials;
-
-    onUpdateTeacher({
-      ...teacher,
-      name: trimmed,
-      initials: trimmed === '[Nama Guru]' ? 'RZ' : computedInitials,
-      subject: `${subject} · SMA`,
-      school,
-      email,
-    });
-    onNotify?.('Profil guru berhasil disimpan');
+    const trimmed = fullName.trim() || teacher.name;
+    try {
+      await onUpdateTeacher({
+        ...teacher,
+        name: trimmed,
+        nama: trimmed,
+        mapel: subject,
+        subject: `${subject} · SMA`,
+        school,
+        sekolah: school,
+        email,
+      });
+      onNotify?.('Profil guru berhasil disimpan ke database');
+    } catch (err) {
+      onNotify?.(err.message || 'Gagal menyimpan profil guru');
+    }
   };
 
   const handleToggleSmartboard = (id) => {

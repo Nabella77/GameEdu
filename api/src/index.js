@@ -14,6 +14,7 @@ const kelasRoutes = require("./routes/kelas.routes");
 const siswaRoutes = require("./routes/siswa.routes");
 const sesiRoutes = require("./routes/sesi.routes");
 const laporanRoutes = require("./routes/laporan.routes");
+const smartboardRoutes = require("./routes/smartboard.routes");
 const mobileRoutes = require("./routes/mobile.routes");
 const { initRealtime } = require("./realtime");
 
@@ -62,6 +63,7 @@ app.use("/api/kelas", kelasRoutes);
 app.use("/api/siswa", siswaRoutes);
 app.use("/api/sesi", sesiRoutes);
 app.use("/api/laporan", laporanRoutes);
+app.use("/api/smartboard", smartboardRoutes);
 app.use("/api/mobile", mobileRoutes);
 
 // Integrasi Socket.io Realtime

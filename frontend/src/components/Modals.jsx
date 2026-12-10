@@ -1,13 +1,25 @@
 import { useState } from 'react';
 import { TEAM_OPTIONS } from '../data/dashboardData';
 
-function generateJoinCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
-  for (let i = 0; i < 3; i += 1) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
+const DEFAULT_OPTIONS = ['A', 'B', 'C', 'D'];
+
+function buildInitialOptions(editingQuestion) {
+  const existing = Array.isArray(editingQuestion?.opsi) ? editingQuestion.opsi : [];
+  if (existing.length > 0) {
+    return DEFAULT_OPTIONS.map((huruf, idx) => {
+      const found = existing.find((o) => o.huruf === huruf) || existing[idx];
+      return {
+        huruf,
+        teks: found?.teks || '',
+        is_kunci: Boolean(found?.is_kunci),
+      };
+    });
   }
-  return `KLS-${suffix}`;
+  return DEFAULT_OPTIONS.map((huruf, idx) => ({
+    huruf,
+    teks: '',
+    is_kunci: idx === 0,
+  }));
 }
 
 export function QuestionModal({
@@ -17,26 +29,80 @@ export function QuestionModal({
   onClose,
   onSave,
 }) {
-  const initialQuizId = editingQuestion?.quizId || defaultQuizId || quizzes[0]?.id || 'quiz-b3';
+  const initialQuizId = editingQuestion?.quizId || defaultQuizId || quizzes[0]?.id || '';
   const [quizId, setQuizId] = useState(initialQuizId);
   const [level, setLevel] = useState(editingQuestion?.level || 'C2');
   const [type, setType] = useState(editingQuestion?.type || 'Pilihan ganda');
-  const [duration, setDuration] = useState(editingQuestion?.duration || 25);
+  const [duration, setDuration] = useState(editingQuestion?.duration || 30);
   const [question, setQuestion] = useState(editingQuestion?.question || '');
+  const [pembahasan, setPembahasan] = useState(editingQuestion?.pembahasan || '');
+  const [options, setOptions] = useState(() => buildInitialOptions(editingQuestion));
+  const [bsKey, setBsKey] = useState(() => {
+    const existing = editingQuestion?.opsi?.find((o) => o.is_kunci);
+    return existing?.huruf === 'B' ? 'B' : 'A';
+  });
+  const [formError, setFormError] = useState('');
 
-  const activeQuiz = quizzes.find((q) => q.id === quizId);
+  const activeQuiz = quizzes.find((q) => String(q.id) === String(quizId));
+
+  const handleOptionTextChange = (huruf, value) => {
+    setOptions((prev) =>
+      prev.map((o) => (o.huruf === huruf ? { ...o, teks: value } : o))
+    );
+  };
+
+  const handleOptionKeyChange = (huruf) => {
+    setOptions((prev) =>
+      prev.map((o) => ({ ...o, is_kunci: o.huruf === huruf }))
+    );
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!question.trim()) return;
+    setFormError('');
+
+    if (!quizId) {
+      setFormError('Pilih kuis terlebih dahulu.');
+      return;
+    }
+    if (!question.trim()) {
+      setFormError('Teks pertanyaan wajib diisi.');
+      return;
+    }
+
+    let opsiPayload = [];
+    if (type === 'Pilihan ganda') {
+      const filled = options.filter((o) => o.teks.trim() !== '');
+      if (filled.length < 2) {
+        setFormError('Isi minimal 2 opsi jawaban untuk pilihan ganda.');
+        return;
+      }
+      if (filled.filter((o) => o.is_kunci).length !== 1) {
+        setFormError('Pilih tepat 1 opsi yang terisi sebagai kunci jawaban.');
+        return;
+      }
+      opsiPayload = filled.map((o, idx) => ({
+        huruf: DEFAULT_OPTIONS[idx],
+        teks: o.teks.trim(),
+        is_kunci: o.is_kunci,
+      }));
+    } else if (type === 'Benar/salah') {
+      opsiPayload = [
+        { huruf: 'A', teks: 'Benar', is_kunci: bsKey === 'A' },
+        { huruf: 'B', teks: 'Salah', is_kunci: bsKey === 'B' },
+      ];
+    }
+
     onSave({
-      id: editingQuestion?.id || `q-${Date.now()}`,
-      quizId,
+      id: editingQuestion?.id,
+      quizId: Number(quizId),
       level,
       type,
-      duration: Number(duration) || 20,
+      duration: Number(duration) || 30,
       question: question.trim(),
-      chapter: activeQuiz?.title || editingQuestion?.chapter || 'Bab 3',
+      pembahasan: pembahasan.trim(),
+      opsi: opsiPayload,
+      chapter: activeQuiz?.title || editingQuestion?.chapter || '',
     });
   };
 
@@ -54,6 +120,12 @@ export function QuestionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="modal-form">
+          {formError && (
+            <div className="login-error" role="alert">
+              {formError}
+            </div>
+          )}
+
           {quizzes.length > 0 && (
             <label className="form-field">
               <span>Kuis / Bab</span>
@@ -116,6 +188,57 @@ export function QuestionModal({
             />
           </label>
 
+          {type === 'Pilihan ganda' && (
+            <div className="form-field">
+              <span>Opsi jawaban (pilih tepat 1 kunci jawaban)</span>
+              <div style={{ display: 'grid', gap: '8px', marginTop: '4px' }}>
+                {options.map((opt) => (
+                  <div
+                    key={opt.huruf}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                  >
+                    <input
+                      type="radio"
+                      name="kunci-jawaban"
+                      checked={opt.is_kunci}
+                      onChange={() => handleOptionKeyChange(opt.huruf)}
+                      title={`Jadikan ${opt.huruf} kunci jawaban`}
+                      aria-label={`Kunci ${opt.huruf}`}
+                    />
+                    <strong style={{ width: '18px' }}>{opt.huruf}.</strong>
+                    <input
+                      type="text"
+                      placeholder={`Teks opsi ${opt.huruf}`}
+                      value={opt.teks}
+                      onChange={(e) => handleOptionTextChange(opt.huruf, e.target.value)}
+                      style={{ flex: 1 }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {type === 'Benar/salah' && (
+            <label className="form-field">
+              <span>Kunci jawaban</span>
+              <select value={bsKey} onChange={(e) => setBsKey(e.target.value)}>
+                <option value="A">Benar</option>
+                <option value="B">Salah</option>
+              </select>
+            </label>
+          )}
+
+          <label className="form-field">
+            <span>Pembahasan (opsional)</span>
+            <input
+              type="text"
+              placeholder="Penjelasan singkat jawaban benar..."
+              value={pembahasan}
+              onChange={(e) => setPembahasan(e.target.value)}
+            />
+          </label>
+
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>
               Batal
@@ -157,7 +280,7 @@ export function QuizModal({ editingQuiz, onClose, onSave }) {
     const cleanCode = (code.trim() || subject.slice(0, 3)).toUpperCase().slice(0, 4);
 
     onSave({
-      id: editingQuiz?.id || `quiz-${Date.now()}`,
+      id: editingQuiz?.id,
       code: cleanCode,
       badgeBg: preset.bg,
       badgeColor: preset.color,
@@ -165,7 +288,7 @@ export function QuizModal({ editingQuiz, onClose, onSave }) {
       subject: subject.trim() || 'Matematika',
       grade: grade.trim() || 'Kelas XI',
       status,
-      extraCount: editingQuiz?.extraCount ?? 0,
+      extraCount: 0,
       bloomWeights: editingQuiz?.bloomWeights ?? { low: 50, mid: 30, high: 20 },
     });
   };
@@ -213,6 +336,7 @@ export function QuizModal({ editingQuiz, onClose, onSave }) {
                 <option value="Biologi">Biologi</option>
                 <option value="Sejarah">Sejarah</option>
                 <option value="Fisika">Fisika</option>
+                <option value="Informatika">Informatika</option>
               </select>
             </label>
 
@@ -271,21 +395,17 @@ export function QuizModal({ editingQuiz, onClose, onSave }) {
 
 export function ClassModal({ editingClass, onClose, onSave }) {
   const [name, setName] = useState(editingClass?.name || '');
-  const [subject, setSubject] = useState(editingClass?.subject || 'Matematika');
-  const [joinCode, setJoinCode] = useState(editingClass?.joinCode || generateJoinCode);
-  const [studentsCount, setStudentsCount] = useState(editingClass?.students ?? 30);
+  const [tahunAjaran, setTahunAjaran] = useState(
+    editingClass?.tahun_ajaran || editingClass?.subject || '2026/2027'
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
     onSave({
-      id: editingClass?.id || `c-${Date.now()}`,
+      id: editingClass?.id,
       name: name.trim(),
-      subject: subject.trim() || 'Matematika',
-      joinCode: joinCode.trim().toUpperCase() || generateJoinCode(),
-      students: Math.max(0, Number(studentsCount) || 0),
-      avgScore: editingClass?.avgScore ?? 85,
-      lastGame: editingClass?.lastGame || 'Speed Clash',
+      tahun_ajaran: tahunAjaran.trim() || '2026/2027',
       roster: editingClass?.roster || [],
     });
   };
@@ -314,46 +434,26 @@ export function ClassModal({ editingClass, onClose, onSave }) {
             />
           </label>
 
-          <div className="form-row-2">
-            <label className="form-field">
-              <span>Mata pelajaran</span>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                required
-              />
-            </label>
-
-            <label className="form-field">
-              <span>Jumlah siswa</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={studentsCount}
-                onChange={(e) => setStudentsCount(e.target.value)}
-              />
-            </label>
-          </div>
+          <label className="form-field">
+            <span>Tahun ajaran</span>
+            <input
+              type="text"
+              placeholder="2026/2027"
+              value={tahunAjaran}
+              onChange={(e) => setTahunAjaran(e.target.value)}
+              required
+            />
+          </label>
 
           <label className="form-field">
             <span>Kode bergabung</span>
-            <div className="code-input-row">
-              <input
-                type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setJoinCode(generateJoinCode())}
-              >
-                Acak kode
-              </button>
-            </div>
+            <input
+              type="text"
+              value={
+                editingClass?.joinCode || 'Dibuat otomatis oleh server (misal KLS-7Q2)'
+              }
+              disabled
+            />
           </label>
 
           <div className="modal-actions">
@@ -374,17 +474,15 @@ export function StudentModal({ editingStudent, classNameLabel, onClose, onSave }
   const [name, setName] = useState(editingStudent?.name || '');
   const [nis, setNis] = useState(editingStudent?.nis || '');
   const [team, setTeam] = useState(editingStudent?.team || TEAM_OPTIONS[0]);
-  const [status, setStatus] = useState(editingStudent?.status || 'Aktif');
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim() || !nis.trim()) return;
     onSave({
-      id: editingStudent?.id || `s-${Date.now()}`,
+      id: editingStudent?.id,
       name: name.trim(),
       nis: nis.trim(),
       team,
-      status,
     });
   };
 
@@ -412,7 +510,7 @@ export function StudentModal({ editingStudent, classNameLabel, onClose, onSave }
             />
           </label>
 
-          <div className="form-row-3">
+          <div className="form-row-2">
             <label className="form-field">
               <span>NIS</span>
               <input
@@ -434,14 +532,6 @@ export function StudentModal({ editingStudent, classNameLabel, onClose, onSave }
                 ))}
               </select>
             </label>
-
-            <label className="form-field">
-              <span>Status akun</span>
-              <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="Aktif">Aktif</option>
-                <option value="Belum login">Belum login</option>
-              </select>
-            </label>
           </div>
 
           <div className="modal-actions">
@@ -459,9 +549,9 @@ export function StudentModal({ editingStudent, classNameLabel, onClose, onSave }
 }
 
 const SAMPLE_CSV = `Nama,NIS,Tim
-Dewi Sartika,20261048,Komering
-Putra Wijaya,20261049,Ogan
-Maya Puspita,20261050,Lematang`;
+Dewi Sartika,20263001,Komering
+Putra Wijaya,20263002,Ogan
+Maya Puspita,20263003,Lematang`;
 
 export function ImportStudentsModal({ classNameLabel, onClose, onImport }) {
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
@@ -498,11 +588,9 @@ export function ImportStudentsModal({ classNameLabel, onClose, onImport }) {
         TEAM_OPTIONS[parsed.length % TEAM_OPTIONS.length];
 
       parsed.push({
-        id: `s-${Date.now()}-${idx}`,
         name: rawName,
-        nis: rawNis || `${20261050 + idx}`,
+        nis: rawNis || `${20263050 + idx}`,
         team: matchedTeam,
-        status: 'Belum login',
       });
     });
 

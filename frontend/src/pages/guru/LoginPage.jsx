@@ -76,11 +76,9 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {PAKAI_DUMMY && (
-          <div className="login-demo-note">
-            Mode simulasi aktif (`PAKAI_DUMMY = true`): akun demo sudah terisi, klik <strong>Masuk</strong> untuk melanjutkan.
-          </div>
-        )}
+        <div className="login-demo-note">
+          Akun seed default: <strong>guru@dolan.com</strong> · Password: <strong>Guru12345!</strong>
+        </div>
 
         <div className="login-footer-links">
           <span>Buka layar proyektor kelas?</span>

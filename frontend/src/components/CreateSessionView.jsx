@@ -1,47 +1,29 @@
 import { useState } from 'react';
 import {
-  CHAPTER_OPTIONS,
-  CLASS_LIST,
   CREATE_SESSION_TEMPLATES,
   GAME_PLAY_MODES,
 } from '../data/dashboardData';
-
-function extractChapterFromSubtitle(subtitle = '') {
-  const matched = CHAPTER_OPTIONS.find((ch) => subtitle.includes(ch));
-  if (matched) return matched;
-  const firstPart = subtitle.split('·')[0]?.trim();
-  if (firstPart && firstPart.startsWith('Bab')) {
-    const secondPart = subtitle.split('·')[1]?.trim();
-    return secondPart ? `${firstPart} · ${secondPart}` : firstPart;
-  }
-  return CHAPTER_OPTIONS[0];
-}
-
-function extractModeFromSubtitle(subtitle = '') {
-  return subtitle.toLowerCase().includes('arena') ? 'arena' : 'latihan';
-}
-
-function getShortChapter(chapter) {
-  if (chapter.startsWith('Bab ')) {
-    return chapter.split('·')[0].trim();
-  }
-  return chapter;
-}
 
 export default function CreateSessionView({
   initialModeId,
   initialClassName,
   initialChapter,
+  initialQuizId,
   editingSession,
-  classes = CLASS_LIST,
+  classes = [],
+  quizzes = [],
   backLabel = 'sesi game',
   onBack,
   onSubmitSession,
 }) {
   const resolveInitialTemplate = () => {
+    if (editingSession?.templateKey) {
+      return editingSession.templateKey === 'rebut_sawah' ? 'territory-grid' : 'speed-clash';
+    }
     if (editingSession?.template) {
-      const match = CREATE_SESSION_TEMPLATES.find((t) => t.name === editingSession.template);
-      if (match && !match.disabled) return match.id;
+      const t = editingSession.template.toLowerCase();
+      if (t.includes('sawah') || t.includes('territory')) return 'territory-grid';
+      return 'speed-clash';
     }
     if (initialModeId) {
       const match = CREATE_SESSION_TEMPLATES.find((t) => t.id === initialModeId);
@@ -50,48 +32,63 @@ export default function CreateSessionView({
     return 'speed-clash';
   };
 
-  const chapterList =
-    initialChapter && !CHAPTER_OPTIONS.includes(initialChapter)
-      ? [initialChapter, ...CHAPTER_OPTIONS]
-      : CHAPTER_OPTIONS;
+  const resolveInitialClassId = () => {
+    if (editingSession?.kelasId) return String(editingSession.kelasId);
+    if (initialClassName) {
+      const found = classes.find((c) => c.name === initialClassName);
+      if (found) return String(found.id);
+    }
+    return classes[0]?.id ? String(classes[0].id) : '';
+  };
 
-  const [selectedClass, setSelectedClass] = useState(
-    editingSession?.className || initialClassName || classes[1]?.name || classes[0]?.name || 'XI IPA 2'
-  );
-  const [selectedChapter, setSelectedChapter] = useState(
-    editingSession
-      ? extractChapterFromSubtitle(editingSession.subtitle)
-      : initialChapter || CHAPTER_OPTIONS[0]
-  );
-  const [questionCount, setQuestionCount] = useState(editingSession?.questionCount || 10);
+  const resolveInitialQuizId = () => {
+    if (editingSession?.kuisId) return String(editingSession.kuisId);
+    if (initialQuizId) return String(initialQuizId);
+    if (initialChapter) {
+      const found = quizzes.find((q) => q.title === initialChapter);
+      if (found) return String(found.id);
+    }
+    return quizzes[0]?.id ? String(quizzes[0].id) : '';
+  };
+
+  const [selectedClassId, setSelectedClassId] = useState(resolveInitialClassId);
+  const [selectedQuizId, setSelectedQuizId] = useState(resolveInitialQuizId);
+  const [sessionTitle, setSessionTitle] = useState(editingSession?.title || '');
   const [selectedTemplateId, setSelectedTemplateId] = useState(resolveInitialTemplate);
   const [selectedModeId, setSelectedModeId] = useState(
-    editingSession ? extractModeFromSubtitle(editingSession.subtitle) : 'latihan'
+    editingSession?.mode || 'arena'
   );
+
+  const activeClass =
+    classes.find((c) => String(c.id) === String(selectedClassId)) || classes[0] || null;
+  const activeQuiz =
+    quizzes.find((q) => String(q.id) === String(selectedQuizId)) || quizzes[0] || null;
 
   const selectedTemplate =
     CREATE_SESSION_TEMPLATES.find((t) => t.id === selectedTemplateId) || CREATE_SESSION_TEMPLATES[0];
   const selectedMode =
     GAME_PLAY_MODES.find((m) => m.id === selectedModeId) || GAME_PLAY_MODES[0];
 
-  const safeCount = Math.max(1, Number(questionCount) || 10);
-  const shortChapter = getShortChapter(selectedChapter);
-
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!activeClass || !activeQuiz) return;
+
     const resolvedTitle =
-      editingSession?.title || `${selectedMode.name} ${shortChapter}`;
+      sessionTitle.trim() || `${selectedTemplate.name} · ${activeQuiz.title}`;
+
     onSubmitSession({
-      id: editingSession?.id || `ses-${Date.now()}`,
+      id: editingSession?.id,
       title: resolvedTitle,
-      subtitle: `${selectedChapter} · mode ${selectedMode.name}`,
-      template: selectedTemplate.name,
+      nama: resolvedTitle,
+      templateKey: selectedTemplateId === 'territory-grid' ? 'rebut_sawah' : 'speed_clash',
+      template: selectedTemplateId === 'territory-grid' ? 'Rebut Sawah' : 'Speed Clash',
       modeName: selectedTemplate.name,
-      className: selectedClass,
-      chapter: selectedChapter,
-      questionCount: safeCount,
-      schedule: 'Hari ini, sekarang',
-      status: 'berlangsung',
+      mode: selectedModeId,
+      kelasId: Number(activeClass.id),
+      kuisId: Number(activeQuiz.id),
+      className: activeClass.name,
+      chapter: activeQuiz.title,
+      status: editingSession?.status || 'berlangsung',
       isEdit: Boolean(editingSession),
     });
   };
@@ -110,39 +107,54 @@ export default function CreateSessionView({
         {/* 1 · Pilih materi */}
         <section className="create-card" aria-labelledby="section-materi">
           <h2 id="section-materi" className="create-card__heading">
-            1 · Pilih materi
+            1 · Pilih materi & kelas
           </h2>
           <div className="create-materi-grid">
             <label className="create-field">
               <span>Kelas</span>
-              <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
-                {classes.map((cls) => (
-                  <option key={cls.id} value={cls.name}>
-                    {cls.name}
-                  </option>
-                ))}
+              <select
+                value={activeClass ? String(activeClass.id) : ''}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                required
+              >
+                {classes.length === 0 ? (
+                  <option value="">Belum ada kelas</option>
+                ) : (
+                  classes.map((cls) => (
+                    <option key={cls.id} value={String(cls.id)}>
+                      {cls.name}
+                    </option>
+                  ))
+                )}
               </select>
             </label>
 
             <label className="create-field">
-              <span>Bab</span>
-              <select value={selectedChapter} onChange={(e) => setSelectedChapter(e.target.value)}>
-                {chapterList.map((ch) => (
-                  <option key={ch} value={ch}>
-                    {ch}
-                  </option>
-                ))}
+              <span>Kuis / Bab</span>
+              <select
+                value={activeQuiz ? String(activeQuiz.id) : ''}
+                onChange={(e) => setSelectedQuizId(e.target.value)}
+                required
+              >
+                {quizzes.length === 0 ? (
+                  <option value="">Belum ada kuis</option>
+                ) : (
+                  quizzes.map((qz) => (
+                    <option key={qz.id} value={String(qz.id)}>
+                      {qz.title}
+                    </option>
+                  ))
+                )}
               </select>
             </label>
 
             <label className="create-field">
-              <span>Jumlah soal</span>
+              <span>Nama sesi (opsional)</span>
               <input
-                type="number"
-                min="1"
-                max="100"
-                value={questionCount}
-                onChange={(e) => setQuestionCount(e.target.value)}
+                type="text"
+                placeholder="Contoh: Pemanasan Bab 3"
+                value={sessionTitle}
+                onChange={(e) => setSessionTitle(e.target.value)}
               />
             </label>
           </div>
@@ -204,12 +216,14 @@ export default function CreateSessionView({
         <div className="create-summary-bar">
           <p className="create-summary-bar__text">
             Siap: <strong>{selectedTemplate.name}</strong> · <strong>mode {selectedMode.name}</strong> ·{' '}
-            <strong>
-              {safeCount} soal {shortChapter}
-            </strong>
+            <strong>{activeQuiz?.title || 'Pilih kuis'}</strong> ({activeClass?.name || 'Pilih kelas'})
           </p>
-          <button type="submit" className="btn-smartboard-launch">
-            Tampilkan di smartboard
+          <button
+            type="submit"
+            className="btn-smartboard-launch"
+            disabled={!activeClass || !activeQuiz}
+          >
+            Simpan & tampilkan di smartboard
           </button>
         </div>
       </form>

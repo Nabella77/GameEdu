@@ -10,7 +10,6 @@ import { useGuruData } from '../../context/GuruDataContext';
 import {
   INITIAL_GAME_MODES,
   INITIAL_IMPORT,
-  INITIAL_QUESTIONS,
 } from '../../data/dashboardData';
 
 const LEVEL_STYLES = {
@@ -25,6 +24,7 @@ const LEVEL_STYLES = {
 export default function BerandaPage() {
   const navigate = useNavigate();
   const {
+    quizzes,
     questions,
     importTask,
     setImportTask,
@@ -32,32 +32,23 @@ export default function BerandaPage() {
     showToast,
   } = useGuruData();
 
-  const bab3Questions = useMemo(
-    () => questions.filter((q) => q.quizId === 'quiz-b3'),
-    [questions]
-  );
-
-  const initialBab3Count = useMemo(
-    () => INITIAL_QUESTIONS.filter((q) => q.quizId === 'quiz-b3').length,
-    []
-  );
-
   const stats = useMemo(() => {
-    const baseExtra = bab3Questions.length - initialBab3Count;
-    const totalSoal = Math.max(1, 24 + baseExtra);
-    const reviewed = Math.max(0, 18 + Math.max(0, baseExtra));
-    const hotsExtra = bab3Questions
-      .slice(0, Math.max(0, baseExtra))
-      .filter((q) => ['C4', 'C5', 'C6'].includes(q.level)).length;
-    const hotsPercent = Math.round(((6 + hotsExtra) / totalSoal) * 100);
+    const totalSoal = questions.length;
+    const readyQuizIds = new Set(
+      quizzes.filter((qz) => qz.status === 'Siap').map((qz) => qz.id)
+    );
+    const reviewed = questions.filter((q) => readyQuizIds.has(q.quizId)).length;
+    const hotsCount = questions.filter((q) =>
+      ['C4', 'C5', 'C6'].includes(q.level)
+    ).length;
 
     return {
       totalSoal,
       reviewed,
-      reviewedPercent: Math.min(100, Math.round((reviewed / totalSoal) * 100)),
-      hotsPercent,
+      reviewedPercent: totalSoal > 0 ? Math.round((reviewed / totalSoal) * 100) : 0,
+      hotsPercent: totalSoal > 0 ? Math.round((hotsCount / totalSoal) * 100) : 0,
     };
-  }, [bab3Questions, initialBab3Count]);
+  }, [quizzes, questions]);
 
   const handleOpenCreateSession = (modeId = 'speed-clash') => {
     navigate('/guru/sesi-game/buat', {
@@ -87,11 +78,14 @@ export default function BerandaPage() {
             </div>
             <div>
               <div className="stat-card__title">Total soal</div>
-              <div className="stat-card__sub">Bab 3 · Barisan dan deret</div>
+              <div className="stat-card__sub">{quizzes.length} kuis tersimpan</div>
             </div>
           </div>
           <div className="stat-progress">
-            <div className="stat-progress__fill stat-progress__fill--orange" style={{ width: '92%' }} />
+            <div
+              className="stat-progress__fill stat-progress__fill--orange"
+              style={{ width: stats.totalSoal > 0 ? '100%' : '0%' }}
+            />
           </div>
           <div className="stat-card__value stat-card__value--orange">{stats.totalSoal} soal</div>
         </article>
@@ -102,8 +96,8 @@ export default function BerandaPage() {
               <CheckIcon size={18} />
             </div>
             <div>
-              <div className="stat-card__title">Sudah direview</div>
-              <div className="stat-card__sub">Siap dipakai di game</div>
+              <div className="stat-card__title">Siap dimainkan</div>
+              <div className="stat-card__sub">Dari kuis berstatus Siap</div>
             </div>
           </div>
           <div className="stat-progress">
@@ -163,15 +157,19 @@ export default function BerandaPage() {
         ))}
       </section>
 
-      {/* Soal terbaru · Bab 3 */}
-      <section className="questions-card" aria-label="Soal terbaru Bab 3">
+      {/* Soal terbaru */}
+      <section className="questions-card" aria-label="Soal terbaru">
         <div className="questions-card__header">
-          <h2 className="questions-card__title">Soal terbaru · Bab 3</h2>
+          <h2 className="questions-card__title">Soal terbaru</h2>
           <button
             type="button"
             className="btn-add-question"
             onClick={() =>
-              setQuestionModal({ open: true, editing: null, defaultQuizId: 'quiz-b3' })
+              setQuestionModal({
+                open: true,
+                editing: null,
+                defaultQuizId: quizzes[0]?.id || null,
+              })
             }
           >
             + Tambah soal
@@ -179,36 +177,48 @@ export default function BerandaPage() {
         </div>
 
         <div className="question-list">
-          {bab3Questions.slice(0, 3).map((item) => {
-            const levelStyle = LEVEL_STYLES[item.level] || LEVEL_STYLES.C2;
-            return (
-              <div key={item.id} className="question-row">
-                <div className="question-row__left">
-                  <span
-                    className="level-badge"
-                    style={{ backgroundColor: levelStyle.bg, color: levelStyle.color }}
-                  >
-                    {item.level}
-                  </span>
-                  <div className="question-row__text">
-                    <div className="question-row__prompt">{item.question}</div>
-                    <div className="question-row__type">{item.type}</div>
+          {questions.length === 0 ? (
+            <div className="question-row">
+              <span className="question-row__type">Belum ada soal. Klik + Tambah soal untuk mulai membuat.</span>
+            </div>
+          ) : (
+            questions.slice(0, 3).map((item) => {
+              const levelStyle = LEVEL_STYLES[item.level] || LEVEL_STYLES.C2;
+              return (
+                <div key={item.id} className="question-row">
+                  <div className="question-row__left">
+                    <span
+                      className="level-badge"
+                      style={{ backgroundColor: levelStyle.bg, color: levelStyle.color }}
+                    >
+                      {item.level}
+                    </span>
+                    <div className="question-row__text">
+                      <div className="question-row__prompt">{item.question}</div>
+                      <div className="question-row__type">{item.type}</div>
+                    </div>
+                  </div>
+
+                  <div className="question-row__right">
+                    <span className="question-row__time">{item.duration} dtk</span>
+                    <button
+                      type="button"
+                      className="btn-edit-question"
+                      onClick={() =>
+                        setQuestionModal({
+                          open: true,
+                          editing: item,
+                          defaultQuizId: item.quizId,
+                        })
+                      }
+                    >
+                      Edit
+                    </button>
                   </div>
                 </div>
-
-                <div className="question-row__right">
-                  <span className="question-row__time">{item.duration} dtk</span>
-                  <button
-                    type="button"
-                    className="btn-edit-question"
-                    onClick={() => setQuestionModal({ open: true, editing: item })}
-                  >
-                    Edit
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </section>
 

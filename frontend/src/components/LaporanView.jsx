@@ -1,42 +1,52 @@
 import { useEffect, useState } from 'react';
-import {
-  REPORT_CLASSES,
-  REPORT_PERIODS,
-  REPORT_QUIZZES,
-} from '../data/reportData';
+import { useGuruData } from '../context/GuruDataContext';
 import { ambilLaporan } from '../services/api';
 
 export default function LaporanView({ onNotify }) {
-  const [selectedClass, setSelectedClass] = useState(REPORT_CLASSES[0]);
-  const [selectedQuiz, setSelectedQuiz] = useState(REPORT_QUIZZES[0]);
-  const [selectedPeriod, setSelectedPeriod] = useState(REPORT_PERIODS[0]);
+  const { classes, quizzes } = useGuruData();
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedQuizId, setSelectedQuizId] = useState('semua');
   const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState('');
   const [error, setError] = useState('');
   const [reviewQuestion, setReviewQuestion] = useState(null);
   const [reviewedIds, setReviewedIds] = useState([]);
 
+  const activeClassId =
+    selectedClassId || (classes[0]?.id ? String(classes[0].id) : '');
+  const activeClassObj = classes.find((c) => String(c.id) === String(activeClassId));
+  const selectedClass = activeClassObj?.name || 'Kelas';
+  const activeQuizObj = quizzes.find((q) => String(q.id) === String(selectedQuizId));
+  const selectedQuiz = activeQuizObj?.title || 'Semua kuis';
+
+  const requestKey = `${activeClassId}:${selectedQuizId}`;
+  const loading = Boolean(activeClassId) && loadedKey !== requestKey;
+
   useEffect(() => {
+    if (!activeClassId) return undefined;
+
     let active = true;
 
-    ambilLaporan({ selectedClass, selectedQuiz, selectedPeriod })
+    ambilLaporan({
+      kelasId: Number(activeClassId),
+      kuisId: selectedQuizId === 'semua' ? undefined : Number(selectedQuizId),
+    })
       .then((data) => {
         if (!active) return;
         setReport(data);
         setError('');
+        setLoadedKey(requestKey);
       })
       .catch((err) => {
         if (!active) return;
         setError(err.message || 'Gagal memuat data laporan');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setLoadedKey(requestKey);
       });
 
     return () => {
       active = false;
     };
-  }, [selectedClass, selectedQuiz, selectedPeriod]);
+  }, [activeClassId, selectedQuizId, requestKey]);
 
   if (loading && !report) {
     return (
@@ -56,14 +66,24 @@ export default function LaporanView({ onNotify }) {
     );
   }
 
+  if (!report) {
+    return (
+      <div className="laporan-page">
+        <div className="api-status-banner api-status-banner--loading">
+          Belum ada kelas untuk ditampilkan laporannya.
+        </div>
+      </div>
+    );
+  }
+
   const handleExportExcel = () => {
     const lines = [
-      ['Laporan Capaian Kelas DOLAN', selectedClass, selectedQuiz, selectedPeriod].join(','),
+      ['Laporan Capaian Kelas DOLAN', selectedClass, selectedQuiz].join(','),
       '',
       ['Level Bloom', 'Akurasi (%)'].join(','),
       ...report.bloomLevels.map((b) => [b.level, `${b.percent}%`].join(',')),
       '',
-      ['Soal', 'Bloom', 'Benar (%)', 'Pengecoh Terbanyak'].join(','),
+      ['Soal', 'Bloom', 'Benar (%)', 'Keterangan'].join(','),
       ...report.hardestQuestions.map((q) =>
         [`"${q.prompt.replaceAll('"', '""')}"`, q.bloom, `${q.correctRate}%`, `"${q.topDistractor}"`].join(',')
       ),
@@ -73,7 +93,7 @@ export default function LaporanView({ onNotify }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `laporan-${selectedClass.toLowerCase().replaceAll(' ', '-')}-${selectedPeriod.toLowerCase().replaceAll(' ', '-')}.csv`;
+    link.download = `laporan-${selectedClass.toLowerCase().replaceAll(' ', '-')}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     onNotify?.(`Laporan ${selectedClass} diekspor ke Excel/CSV`);
@@ -115,10 +135,10 @@ export default function LaporanView({ onNotify }) {
       <section className="laporan-filters" aria-label="Filter laporan">
         <label className="laporan-filter-field">
           <span>Kelas</span>
-          <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
-            {REPORT_CLASSES.map((item) => (
-              <option key={item} value={item}>
-                {item}
+          <select value={activeClassId} onChange={(e) => setSelectedClassId(e.target.value)}>
+            {classes.map((cls) => (
+              <option key={cls.id} value={String(cls.id)}>
+                {cls.name}
               </option>
             ))}
           </select>
@@ -126,21 +146,11 @@ export default function LaporanView({ onNotify }) {
 
         <label className="laporan-filter-field">
           <span>Kuis</span>
-          <select value={selectedQuiz} onChange={(e) => setSelectedQuiz(e.target.value)}>
-            {REPORT_QUIZZES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="laporan-filter-field">
-          <span>Periode</span>
-          <select value={selectedPeriod} onChange={(e) => setSelectedPeriod(e.target.value)}>
-            {REPORT_PERIODS.map((item) => (
-              <option key={item} value={item}>
-                {item}
+          <select value={selectedQuizId} onChange={(e) => setSelectedQuizId(e.target.value)}>
+            <option value="semua">Semua kuis</option>
+            {quizzes.map((qz) => (
+              <option key={qz.id} value={String(qz.id)}>
+                {qz.title}
               </option>
             ))}
           </select>
@@ -166,7 +176,7 @@ export default function LaporanView({ onNotify }) {
         <article className="laporan-card">
           <h2 className="laporan-card__title">{report.chartTitle}</h2>
           <p className="laporan-card__sub">
-            Persentase jawaban benar per level Bloom, {selectedClass}, {selectedPeriod}
+            Persentase jawaban benar per level Bloom, {selectedClass} · {selectedQuiz}
           </p>
 
           <div className="bloom-chart" role="img" aria-label="Grafik akurasi per level Bloom">

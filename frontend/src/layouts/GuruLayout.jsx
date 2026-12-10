@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { MenuIcon } from '../components/Icons';
 import { QuestionModal, QuizModal } from '../components/Modals';
 import RightPanel from '../components/RightPanel';
 import Sidebar from '../components/Sidebar';
 import { useGuruData } from '../context/GuruDataContext';
-import { logoutGuru } from '../services/api';
+import { getStoredToken, logoutGuru } from '../services/api';
 
 const ROUTE_TO_NAV = {
   '/guru': 'beranda',
@@ -101,6 +101,12 @@ export default function GuruLayout() {
 
   const anyLoading = kuisLoading || sesiLoading || classesLoading;
   const firstError = kuisError || sesiError || classesError;
+
+  useEffect(() => {
+    if (firstError && !getStoredToken()) {
+      navigate('/guru/login', { replace: true });
+    }
+  }, [firstError, navigate]);
 
   return (
     <div className="app-viewport">

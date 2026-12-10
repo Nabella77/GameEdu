@@ -130,4 +130,84 @@ const pairingSmartboard = async (req, res, next) => {
     }
 };
 
-module.exports = { loginGuru, pairingSmartboard };
+// Ambil profil guru yang sedang login
+const ambilProfilGuru = async (req, res, next) => {
+    try {
+        const [rows] = await db.query(
+            "SELECT id, nama, email, mapel, sekolah, created_at FROM guru WHERE id = ?",
+            [req.guru.id]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({
+                data: null,
+                pesan: "Akun guru tidak ditemukan."
+            });
+        }
+        return res.status(200).json({
+            data: rows[0],
+            pesan: "Profil guru berhasil diambil."
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+// Ubah profil guru yang sedang login
+const ubahProfilGuru = async (req, res, next) => {
+    try {
+        const body = req.body || {};
+        const [existingRows] = await db.query(
+            "SELECT id, nama, email, mapel, sekolah FROM guru WHERE id = ?",
+            [req.guru.id]
+        );
+        if (existingRows.length === 0) {
+            return res.status(404).json({
+                data: null,
+                pesan: "Akun guru tidak ditemukan."
+            });
+        }
+
+        const existing = existingRows[0];
+        const nama =
+            body.nama !== undefined
+                ? typeof body.nama === "string"
+                    ? body.nama.trim()
+                    : ""
+                : existing.nama;
+        const email =
+            body.email !== undefined
+                ? typeof body.email === "string"
+                    ? body.email.trim()
+                    : ""
+                : existing.email;
+        const mapel = body.mapel !== undefined ? String(body.mapel || "").trim() : existing.mapel;
+        const sekolah =
+            body.sekolah !== undefined ? String(body.sekolah || "").trim() : existing.sekolah;
+
+        if (!nama || !email) {
+            return res.status(400).json({
+                data: null,
+                pesan: "Nama dan email guru wajib diisi."
+            });
+        }
+
+        await db.query(
+            `UPDATE guru SET nama = ?, email = ?, mapel = ?, sekolah = ? WHERE id = ?`,
+            [nama, email, mapel || null, sekolah || null, req.guru.id]
+        );
+
+        const [updatedRows] = await db.query(
+            "SELECT id, nama, email, mapel, sekolah, created_at FROM guru WHERE id = ?",
+            [req.guru.id]
+        );
+
+        return res.status(200).json({
+            data: updatedRows[0],
+            pesan: "Profil guru berhasil diperbarui."
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+module.exports = { loginGuru, pairingSmartboard, ambilProfilGuru, ubahProfilGuru };

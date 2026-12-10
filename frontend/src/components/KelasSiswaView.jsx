@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { TEAM_OPTIONS, TEAM_STYLES } from '../data/dashboardData';
 import { ClassModal, ImportStudentsModal, StudentModal } from './Modals';
 
-export default function KelasSiswaView({ classes, onUpdateClasses, onNotify }) {
+export default function KelasSiswaView({
+  classes,
+  onSaveClass,
+  onDeleteClass,
+  onAddStudent,
+  onUpdateStudent,
+  onDeleteStudent,
+  onNotify,
+}) {
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id || null);
   const [classModal, setClassModal] = useState({ open: false, editing: null });
   const [studentModal, setStudentModal] = useState({ open: false, editing: null });
@@ -11,99 +19,104 @@ export default function KelasSiswaView({ classes, onUpdateClasses, onNotify }) {
   const activeClass =
     classes.find((c) => c.id === selectedClassId) || classes[0] || null;
 
-  const handleSaveClass = (savedClass) => {
-    const exists = classes.some((c) => c.id === savedClass.id);
-    if (exists) {
-      onUpdateClasses((prev) =>
-        prev.map((c) => (c.id === savedClass.id ? { ...c, ...savedClass } : c))
+  const handleSaveClass = async (savedClass) => {
+    const isEdit = Boolean(classModal.editing);
+    try {
+      const saved = await onSaveClass(savedClass, isEdit);
+      setSelectedClassId(saved.id);
+      setClassModal({ open: false, editing: null });
+      onNotify(
+        isEdit ? `Kelas ${saved.name} diperbarui` : `Kelas ${saved.name} ditambahkan`
       );
-      onNotify(`Kelas ${savedClass.name} diperbarui`);
-    } else {
-      onUpdateClasses((prev) => [...prev, savedClass]);
-      setSelectedClassId(savedClass.id);
-      onNotify(`Kelas ${savedClass.name} ditambahkan`);
+    } catch (err) {
+      onNotify(err.message || 'Gagal menyimpan kelas');
     }
-    setClassModal({ open: false, editing: null });
   };
 
-  const handleSaveStudent = (savedStudent) => {
+  const handleDeleteClass = async () => {
+    if (!activeClass || !onDeleteClass) return;
+    try {
+      const deletedName = activeClass.name;
+      await onDeleteClass(activeClass.id);
+      setSelectedClassId(null);
+      onNotify(`Kelas ${deletedName} dihapus`);
+    } catch (err) {
+      onNotify(err.message || 'Gagal menghapus kelas');
+    }
+  };
+
+  const handleSaveStudent = async (savedStudent) => {
     if (!activeClass) return;
     const isEdit = Boolean(studentModal.editing);
 
-    onUpdateClasses((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== activeClass.id) return cls;
-        const nextRoster = isEdit
-          ? cls.roster.map((s) => (s.id === savedStudent.id ? savedStudent : s))
-          : [...cls.roster, savedStudent];
-        const nextTotal = isEdit
-          ? cls.students
-          : Math.max(cls.students + 1, nextRoster.length);
-        return { ...cls, students: nextTotal, roster: nextRoster };
-      })
-    );
-
-    setStudentModal({ open: false, editing: null });
-    onNotify(
-      isEdit
-        ? `Data ${savedStudent.name} diperbarui`
-        : `${savedStudent.name} ditambahkan ke ${activeClass.name}`
-    );
+    try {
+      const saved = isEdit
+        ? await onUpdateStudent(activeClass.id, studentModal.editing.id, savedStudent)
+        : await onAddStudent(activeClass.id, savedStudent);
+      setStudentModal({ open: false, editing: null });
+      onNotify(
+        isEdit
+          ? `Data ${saved.name} diperbarui`
+          : `${saved.name} ditambahkan ke ${activeClass.name}`
+      );
+    } catch (err) {
+      onNotify(err.message || 'Gagal menyimpan data siswa');
+    }
   };
 
-  const handleDeleteStudent = (student) => {
+  const handleDeleteStudent = async (student) => {
     if (!activeClass) return;
-    onUpdateClasses((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== activeClass.id) return cls;
-        const nextRoster = cls.roster.filter((s) => s.id !== student.id);
-        return {
-          ...cls,
-          students: Math.max(0, cls.students - 1),
-          roster: nextRoster,
-        };
-      })
-    );
-    onNotify(`${student.name} dihapus dari ${activeClass.name}`);
+    try {
+      await onDeleteStudent(activeClass.id, student.id);
+      onNotify(`${student.name} dihapus dari ${activeClass.name}`);
+    } catch (err) {
+      onNotify(err.message || 'Gagal menghapus siswa');
+    }
   };
 
-  const handleShuffleTeams = () => {
+  const handleShuffleTeams = async () => {
     if (!activeClass || activeClass.roster.length === 0) return;
 
     const shuffledTeams = [...TEAM_OPTIONS].sort(() => Math.random() - 0.5);
     const indices = activeClass.roster.map((_, i) => i).sort(() => Math.random() - 0.5);
 
-    onUpdateClasses((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== activeClass.id) return cls;
-        const nextRoster = cls.roster.map((student) => ({ ...student }));
-        indices.forEach((rosterIdx, orderIdx) => {
-          nextRoster[rosterIdx].team = shuffledTeams[orderIdx % shuffledTeams.length];
-        });
-        return { ...cls, roster: nextRoster };
-      })
-    );
-
-    onNotify(`Tim default diacak rata untuk ${activeClass.name}`);
+    try {
+      await Promise.all(
+        indices.map((rosterIdx, orderIdx) => {
+          const student = activeClass.roster[rosterIdx];
+          const nextTeam = shuffledTeams[orderIdx % shuffledTeams.length];
+          return onUpdateStudent(activeClass.id, student.id, {
+            ...student,
+            team: nextTeam,
+          });
+        })
+      );
+      onNotify(`Tim default diacak rata dan disimpan untuk ${activeClass.name}`);
+    } catch (err) {
+      onNotify(err.message || 'Gagal mengacak tim siswa');
+    }
   };
 
-  const handleImportStudents = (importedRows) => {
+  const handleImportStudents = async (importedRows) => {
     if (!activeClass || importedRows.length === 0) return;
 
-    onUpdateClasses((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== activeClass.id) return cls;
-        const nextRoster = [...cls.roster, ...importedRows];
-        return {
-          ...cls,
-          students: Math.max(cls.students + importedRows.length, nextRoster.length),
-          roster: nextRoster,
-        };
-      })
-    );
+    let successCount = 0;
+    let lastError = '';
+    for (const row of importedRows) {
+      try {
+        await onAddStudent(activeClass.id, row);
+        successCount += 1;
+      } catch (err) {
+        lastError = err.message;
+      }
+    }
 
     setImportModalOpen(false);
-    onNotify(`${importedRows.length} siswa diimpor ke ${activeClass.name}`);
+    if (successCount > 0) {
+      onNotify(`${successCount} siswa diimpor ke ${activeClass.name}`);
+    } else if (lastError) {
+      onNotify(lastError);
+    }
   };
 
   return (
@@ -130,25 +143,29 @@ export default function KelasSiswaView({ classes, onUpdateClasses, onNotify }) {
           </div>
 
           <div className="kelas-cards">
-            {classes.map((cls) => {
-              const isSelected = activeClass?.id === cls.id;
-              return (
-                <button
-                  key={cls.id}
-                  type="button"
-                  className={`kelas-item-card ${isSelected ? 'kelas-item-card--active' : ''}`}
-                  onClick={() => setSelectedClassId(cls.id)}
-                >
-                  <div className="kelas-item-card__top">
-                    <span className="kelas-item-card__name">{cls.name}</span>
-                    <span className="kelas-item-card__count">{cls.students} siswa</span>
-                  </div>
-                  <div className="kelas-item-card__code">
-                    Kode bergabung: <strong>{cls.joinCode}</strong>
-                  </div>
-                </button>
-              );
-            })}
+            {classes.length === 0 ? (
+              <p className="kelas-detail-card__meta">Belum ada kelas. Klik + Kelas untuk membuat.</p>
+            ) : (
+              classes.map((cls) => {
+                const isSelected = activeClass?.id === cls.id;
+                return (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    className={`kelas-item-card ${isSelected ? 'kelas-item-card--active' : ''}`}
+                    onClick={() => setSelectedClassId(cls.id)}
+                  >
+                    <div className="kelas-item-card__top">
+                      <span className="kelas-item-card__name">{cls.name}</span>
+                      <span className="kelas-item-card__count">{cls.students} siswa</span>
+                    </div>
+                    <div className="kelas-item-card__code">
+                      Kode bergabung: <strong>{cls.joinCode}</strong>
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
         </aside>
 
@@ -158,8 +175,8 @@ export default function KelasSiswaView({ classes, onUpdateClasses, onNotify }) {
             <div className="kelas-detail-card__header">
               <h2 className="kelas-detail-card__title">{activeClass.name}</h2>
               <p className="kelas-detail-card__meta">
-                {activeClass.subject} · {activeClass.students} siswa · Kode bergabung{' '}
-                {activeClass.joinCode} (ditampilkan {activeClass.roster.length} siswa)
+                Tahun ajaran {activeClass.subject} · {activeClass.students} siswa · Kode bergabung{' '}
+                <strong>{activeClass.joinCode}</strong>
               </p>
 
               <div className="kelas-detail-card__actions">
@@ -170,6 +187,15 @@ export default function KelasSiswaView({ classes, onUpdateClasses, onNotify }) {
                 >
                   Edit kelas
                 </button>
+                {activeClass.roster.length === 0 && (
+                  <button
+                    type="button"
+                    className="btn-row-delete"
+                    onClick={handleDeleteClass}
+                  >
+                    Hapus kelas
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn-kelas-outline"
@@ -212,7 +238,7 @@ export default function KelasSiswaView({ classes, onUpdateClasses, onNotify }) {
                   {activeClass.roster.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="student-table__empty">
-                        Belum ada data siswa ditampilkan di kelas ini. Klik{' '}
+                        Belum ada data siswa di kelas ini. Klik{' '}
                         <strong>+ Tambah siswa</strong> atau <strong>Impor CSV</strong>.
                       </td>
                     </tr>

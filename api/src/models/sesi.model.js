@@ -67,6 +67,56 @@ const findByIdAndGuru = async (id, guruId) => {
     return formatSesi(rows[0]);
 };
 
+const findDetailByIdAndGuru = async (id, guruId) => {
+    const sesi = await findByIdAndGuru(id, guruId);
+    if (!sesi) return null;
+
+    const [soalRows] = await db.query(
+        `SELECT id, kuis_id, tipe, teks, bloom, kesulitan, durasi_detik, pembahasan
+         FROM soal
+         WHERE kuis_id = ?
+         ORDER BY id ASC`,
+        [sesi.kuis_id]
+    );
+
+    let questions = [];
+    if (soalRows.length > 0) {
+        const soalIds = soalRows.map((s) => s.id);
+        const [opsiRows] = await db.query(
+            `SELECT id, soal_id, huruf, teks, is_kunci
+             FROM opsi
+             WHERE soal_id IN (?)
+             ORDER BY soal_id ASC, huruf ASC`,
+            [soalIds]
+        );
+        const opsiBySoal = new Map();
+        for (const o of opsiRows) {
+            if (!opsiBySoal.has(o.soal_id)) opsiBySoal.set(o.soal_id, []);
+            opsiBySoal.get(o.soal_id).push({ ...o, is_kunci: Boolean(o.is_kunci) });
+        }
+        questions = soalRows.map((s) => ({
+            ...s,
+            durasiDetik: s.durasi_detik,
+            opsi: opsiBySoal.get(s.id) || []
+        }));
+    }
+
+    const [pesertaRows] = await db.query(
+        `SELECT ps.id, ps.siswa_id, sw.nama, ps.tim, ps.poin, ps.tereliminasi
+         FROM peserta_sesi ps
+         INNER JOIN siswa sw ON sw.id = ps.siswa_id
+         WHERE ps.sesi_id = ?
+         ORDER BY ps.poin DESC, ps.id ASC`,
+        [id]
+    );
+
+    return {
+        ...sesi,
+        questions,
+        peserta: pesertaRows
+    };
+};
+
 const create = async ({ guruId, kuisId, kelasId, nama, template, mode, status, jadwal }) => {
     const kodeRoom = await generateKodeRoomUnik();
     const [result] = await db.query(
@@ -137,6 +187,7 @@ const removeByIdAndGuru = async (id, guruId) => {
 module.exports = {
     findAllByGuru,
     findByIdAndGuru,
+    findDetailByIdAndGuru,
     create,
     updateByIdAndGuru,
     hasUsageReferences,

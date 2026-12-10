@@ -11,6 +11,30 @@ const parseId = (rawId) => {
     return Number.isInteger(id) && id > 0 ? id : null;
 };
 
+const ambilDaftarSoal = async (req, res, next) => {
+    try {
+        const rawKuisId = req.query.kuisId ?? req.query.kuis_id;
+        let kuisId = null;
+        if (rawKuisId !== undefined && rawKuisId !== "") {
+            kuisId = parseId(rawKuisId);
+            if (!kuisId) {
+                return res.status(400).json({
+                    data: null,
+                    pesan: "Filter kuisId tidak valid."
+                });
+            }
+        }
+
+        const daftarSoal = await Soal.findAllByGuru(req.guru.id, kuisId);
+        return res.status(200).json({
+            data: daftarSoal,
+            pesan: "Daftar soal berhasil diambil."
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 const normalizeAndValidateOpsi = (rawOpsi, tipe) => {
     if (tipe === "isian" && (!rawOpsi || (Array.isArray(rawOpsi) && rawOpsi.length === 0))) {
         return { valid: true, opsi: [] };
@@ -320,6 +344,7 @@ const hapusSoal = async (req, res, next) => {
 };
 
 module.exports = {
+    ambilDaftarSoal,
     buatSoal,
     ubahSoal,
     hapusSoal

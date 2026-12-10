@@ -1,91 +1,50 @@
-import {
-  CLASS_LIST,
-  INITIAL_QUESTIONS,
-  INITIAL_QUIZZES,
-  INITIAL_SESSIONS,
-} from '../data/dashboardData';
-import { getFilteredReport } from '../data/reportData';
-
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-export const PAKAI_DUMMY = true; // Tahap template UI: true. Setelah semua endpoint API siap: false.
+export const PAKAI_DUMMY = false;
 
 const TOKEN_KEY = 'token';
 const TEACHER_KEY = 'dolan_guru_profile';
 const PAIRING_KEY = 'dolan_smartboard_pairing';
-const DUMMY_DB_KEY = 'dolan_dummy_db_v1';
 
-const DEFAULT_TEACHER = {
-  id: 1,
-  initials: 'RZ',
-  name: '[Nama Guru]',
-  subject: 'Matematika · SMA',
-  school: '[Nama]',
-  email: 'guru@dolan.sch.id',
-};
-
-const DEFAULT_SMARTBOARDS = [
-  {
-    id: 'sb-1',
-    name: 'Smartboard ruang XI IPA 2',
-    kodePairing: '482190',
-    statusText: 'Aktif sekarang · terhubung 07.15',
-    connected: true,
-  },
-  {
-    id: 'sb-2',
-    name: 'Smartboard laboratorium',
-    kodePairing: '930114',
-    statusText: 'Terakhir dipakai Jumat, 28 Nov',
-    connected: true,
-  },
+const QUIZ_BADGE_PRESETS = [
+  { bg: '#FDEBD6', color: '#8C5828' },
+  { bg: '#EBF0FE', color: '#2B4CB8' },
+  { bg: '#DCF7F0', color: '#176B58' },
+  { bg: '#FCE7F3', color: '#9D174D' },
+  { bg: '#FEF3C7', color: '#92400E' },
 ];
 
-function seedDummySessions() {
-  const roomCodes = ['482913', '715204', '394812', '602418', '551907'];
-  const quizIds = ['quiz-b3', 'quiz-b2', 'quiz-b3', 'quiz-bio', 'quiz-b1'];
-  return INITIAL_SESSIONS.map((s, idx) => ({
-    ...s,
-    kodeRoom: s.kodeRoom || roomCodes[idx] || String(100000 + idx * 11111),
-    quizId: s.quizId || quizIds[idx] || 'quiz-b3',
-    questionCount: s.questionCount || 10,
-  }));
-}
+const TIPE_TO_UI = {
+  pilihan_ganda: 'Pilihan ganda',
+  benar_salah: 'Benar/salah',
+  isian: 'Isian singkat',
+};
 
-function getDummyDb() {
-  try {
-    const raw = localStorage.getItem(DUMMY_DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.quizzes) && Array.isArray(parsed.sessions)) {
-        return parsed;
-      }
-    }
-  } catch {
-    // Abaikan error parse storage dan gunakan seed awal
-  }
-  const seeded = {
-    quizzes: INITIAL_QUIZZES,
-    questions: INITIAL_QUESTIONS,
-    sessions: seedDummySessions(),
-    classes: CLASS_LIST,
-    smartboards: DEFAULT_SMARTBOARDS,
-    teacher: DEFAULT_TEACHER,
-  };
-  saveDummyDb(seeded);
-  return seeded;
-}
+const UI_TO_TIPE = {
+  'Pilihan ganda': 'pilihan_ganda',
+  'Benar/salah': 'benar_salah',
+  'Isian singkat': 'isian',
+  pilihan_ganda: 'pilihan_ganda',
+  benar_salah: 'benar_salah',
+  isian: 'isian',
+};
 
-function saveDummyDb(db) {
-  try {
-    localStorage.setItem(DUMMY_DB_KEY, JSON.stringify(db));
-  } catch {
-    // Abaikan jika storage penuh/tidak tersedia
-  }
-}
+const TEAM_CODE_TO_UI = {
+  A: 'Komering',
+  B: 'Ogan',
+  C: 'Lematang',
+  D: 'Musi',
+};
 
-function generateRoomCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
+const TEAM_UI_TO_CODE = {
+  Komering: 'A',
+  Ogan: 'B',
+  Lematang: 'C',
+  Musi: 'D',
+  A: 'A',
+  B: 'B',
+  C: 'C',
+  D: 'D',
+};
 
 function computeInitials(nama) {
   const words = String(nama || '')
@@ -99,11 +58,179 @@ function computeInitials(nama) {
   if (words.length === 1 && words[0].length >= 2) {
     return words[0].slice(0, 2).toUpperCase();
   }
-  return 'RZ';
+  return 'GD';
+}
+
+function deriveQuizCode(kuis) {
+  const title = String(kuis?.judul || '');
+  const babMatch = title.match(/bab\s*(\d+)/i);
+  if (babMatch) return `B${babMatch[1]}`;
+  const mapel = String(kuis?.mapel || title || 'KU')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+  return (mapel.slice(0, 3) || 'KUI').toUpperCase();
+}
+
+function mapGuruFromApi(guru) {
+  if (!guru) return null;
+  const nama = guru.nama || guru.name || 'Guru DOLAN';
+  const mapel = guru.mapel || 'Matematika';
+  const sekolah = guru.sekolah || '';
+  return {
+    id: guru.id || 1,
+    initials: computeInitials(nama),
+    name: nama,
+    nama,
+    subject: `${mapel} · SMA`,
+    mapel,
+    school: sekolah,
+    sekolah,
+    email: guru.email || '',
+  };
+}
+
+function mapKuisFromApi(kuis) {
+  if (!kuis) return null;
+  const preset = QUIZ_BADGE_PRESETS[Math.abs(Number(kuis.id) || 0) % QUIZ_BADGE_PRESETS.length];
+  return {
+    id: kuis.id,
+    code: deriveQuizCode(kuis),
+    badgeBg: preset.bg,
+    badgeColor: preset.color,
+    title: kuis.judul,
+    judul: kuis.judul,
+    subject: kuis.mapel || 'Umum',
+    mapel: kuis.mapel || 'Umum',
+    bab: kuis.bab || '',
+    grade: kuis.kelas_sasaran || 'Kelas XI',
+    kelas_sasaran: kuis.kelas_sasaran || 'Kelas XI',
+    status: kuis.status === 'siap' ? 'Siap' : 'Draf',
+    extraCount: 0,
+    jumlahSoal: Number(kuis.jumlah_soal || 0),
+    bloomWeights: { low: 50, mid: 30, high: 20 },
+  };
+}
+
+function mapSoalFromApi(soal) {
+  if (!soal) return null;
+  const opsi = Array.isArray(soal.opsi) ? soal.opsi : [];
+  const kunciOpsi = opsi.find((o) => Boolean(o.is_kunci));
+  return {
+    id: soal.id,
+    quizId: soal.kuis_id,
+    kuisId: soal.kuis_id,
+    level: soal.bloom,
+    bloom: soal.bloom,
+    type: TIPE_TO_UI[soal.tipe] || 'Pilihan ganda',
+    tipe: soal.tipe,
+    kesulitan: soal.kesulitan || 'sedang',
+    duration: Number(soal.durasi_detik || 30),
+    durasiDetik: Number(soal.durasi_detik || 30),
+    question: soal.teks,
+    teks: soal.teks,
+    pembahasan: soal.pembahasan || '',
+    opsi,
+    kunci: kunciOpsi?.huruf || 'A',
+    chapter: soal.kuis_judul || '',
+  };
+}
+
+function mapSiswaFromApi(siswa) {
+  if (!siswa) return null;
+  return {
+    id: siswa.id,
+    kelasId: siswa.kelas_id,
+    name: siswa.nama,
+    nama: siswa.nama,
+    nis: siswa.nis,
+    team: TEAM_CODE_TO_UI[siswa.tim_default] || 'Komering',
+    tim_default: siswa.tim_default || 'A',
+    status: siswa.login_terakhir ? 'Aktif' : 'Belum login',
+  };
+}
+
+function mapKelasFromApi(kelas, roster = []) {
+  if (!kelas) return null;
+  return {
+    id: kelas.id,
+    name: kelas.nama,
+    nama: kelas.nama,
+    subject: kelas.tahun_ajaran || '2026/2027',
+    tahun_ajaran: kelas.tahun_ajaran || '2026/2027',
+    joinCode: kelas.kode_gabung,
+    kode_gabung: kelas.kode_gabung,
+    students: Number(kelas.jumlah_siswa ?? roster.length ?? 0),
+    avgScore: '-',
+    lastGame: '-',
+    roster,
+  };
+}
+
+function formatSesiSchedule(sesi) {
+  if (sesi.status === 'berlangsung') return 'Hari ini, sekarang';
+  if (sesi.jadwal) {
+    const dt = new Date(sesi.jadwal);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+  }
+  return 'Belum dijadwalkan';
+}
+
+function mapSesiFromApi(sesi) {
+  if (!sesi) return null;
+  return {
+    id: sesi.id,
+    title: sesi.nama,
+    nama: sesi.nama,
+    subtitle: `${sesi.kuis_judul || 'Kuis'} · mode ${sesi.mode === 'arena' ? 'Arena' : 'Latihan'}`,
+    template: sesi.template === 'rebut_sawah' ? 'Rebut Sawah' : 'Speed Clash',
+    templateKey: sesi.template,
+    mode: sesi.mode || 'arena',
+    className: sesi.kelas_nama || '',
+    kelasId: sesi.kelas_id,
+    kuisId: sesi.kuis_id,
+    kodeRoom: sesi.kode_room || sesi.kodeRoom,
+    jadwal: sesi.jadwal,
+    schedule: formatSesiSchedule(sesi),
+    status: sesi.status || 'draf',
+    questions: Array.isArray(sesi.questions) ? sesi.questions.map(mapSoalFromApi) : undefined,
+    peserta: sesi.peserta,
+  };
+}
+
+function mapSmartboardFromApi(sb) {
+  if (!sb) return null;
+  return {
+    id: sb.id,
+    name: sb.nama,
+    kodePairing: sb.kode_pairing,
+    statusText: sb.terakhir_aktif
+      ? `Terakhir aktif · ${new Date(sb.terakhir_aktif).toLocaleString('id-ID')}`
+      : `Kode pairing · ${sb.kode_pairing}`,
+    connected: true,
+  };
+}
+
+function normalizeTemplateForApi(rawTemplate) {
+  const t = String(rawTemplate || '').toLowerCase();
+  if (t.includes('sawah') || t.includes('territory')) return 'rebut_sawah';
+  return 'speed_clash';
 }
 
 export function getStoredToken() {
-  return localStorage.getItem(TOKEN_KEY) || '';
+  const token = localStorage.getItem(TOKEN_KEY) || '';
+  if (token.startsWith('dummy-jwt-')) {
+    clearStoredAuth();
+    return '';
+  }
+  return token;
 }
 
 export function getStoredTeacher() {
@@ -120,14 +247,7 @@ export function setStoredAuth(token, guru) {
     localStorage.setItem(TOKEN_KEY, token);
   }
   if (guru) {
-    const normalized = {
-      id: guru.id || 1,
-      initials: guru.initials || computeInitials(guru.name || guru.nama),
-      name: guru.name || guru.nama || '[Nama Guru]',
-      subject: guru.subject || (guru.mapel ? `${guru.mapel} · SMA` : 'Matematika · SMA'),
-      school: guru.school || guru.sekolah || '[Nama]',
-      email: guru.email || 'guru@dolan.sch.id',
-    };
+    const normalized = mapGuruFromApi(guru);
     localStorage.setItem(TEACHER_KEY, JSON.stringify(normalized));
     return normalized;
   }
@@ -196,22 +316,6 @@ export async function loginGuru({ email, password }) {
     throw new Error('Email dan password wajib diisi.');
   }
 
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const nama = cleanEmail === 'guru@dolan.sch.id' ? 'Rizky Pratama' : db.teacher.name;
-    const guru = {
-      id: 1,
-      nama,
-      email: cleanEmail,
-      mapel: 'Matematika',
-      sekolah: 'SMA Nusantara',
-      initials: computeInitials(nama),
-    };
-    const token = `dummy-jwt-${Date.now()}`;
-    const stored = setStoredAuth(token, guru);
-    return { token, guru: stored };
-  }
-
   const data = await panggil('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
@@ -231,360 +335,357 @@ export async function pairingSmartboard({ kodePairing, namaPerangkat = 'Smartboa
     throw new Error('Kode pairing minimal 4 karakter.');
   }
 
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const device = {
-      id: `sb-${Date.now()}`,
-      name: namaPerangkat.trim() || `Smartboard ${cleanCode}`,
-      kodePairing: cleanCode,
-      statusText: `Aktif sekarang · kode ${cleanCode}`,
-      connected: true,
-      pairedAt: new Date().toISOString(),
-    };
-    db.smartboards = [device, ...db.smartboards];
-    saveDummyDb(db);
-    setStoredPairing(device);
-    return device;
-  }
-
   const data = await panggil('/auth/pairing', {
     method: 'POST',
     body: JSON.stringify({ kodePairing: cleanCode, nama: namaPerangkat }),
   });
-  setStoredPairing(data);
-  return data;
+  const mapped = mapSmartboardFromApi(data);
+  setStoredPairing(mapped);
+  return mapped;
 }
 
 export async function ambilDaftarSmartboard() {
-  if (PAKAI_DUMMY) {
-    return getDummyDb().smartboards;
-  }
-  return panggil('/smartboard');
+  const rows = await panggil('/smartboard');
+  return Array.isArray(rows) ? rows.map(mapSmartboardFromApi) : [];
 }
 
 export async function simpanSmartboards(smartboards) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.smartboards = smartboards;
-    saveDummyDb(db);
-    return smartboards;
-  }
   return smartboards;
 }
 
 // ==================== PROFIL GURU ====================
 export async function ambilProfilGuru() {
-  if (PAKAI_DUMMY) {
-    return getStoredTeacher() || getDummyDb().teacher;
-  }
-  return getStoredTeacher() || DEFAULT_TEACHER;
+  const data = await panggil('/auth/profile');
+  return setStoredAuth(getStoredToken(), data);
 }
 
 export async function ubahProfilGuru(teacherData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.teacher = teacherData;
-    saveDummyDb(db);
-    setStoredAuth(getStoredToken() || 'dummy-jwt', teacherData);
-    return teacherData;
-  }
-  setStoredAuth(getStoredToken(), teacherData);
-  return teacherData;
+  const mapel =
+    teacherData.mapel ||
+    String(teacherData.subject || '')
+      .split('·')[0]
+      .trim() ||
+    'Matematika';
+
+  const data = await panggil('/auth/profile', {
+    method: 'PUT',
+    body: JSON.stringify({
+      nama: teacherData.name || teacherData.nama,
+      email: teacherData.email,
+      mapel,
+      sekolah: teacherData.school ?? teacherData.sekolah ?? '',
+    }),
+  });
+  return setStoredAuth(getStoredToken(), data);
 }
 
 // ==================== KUIS & SOAL ====================
 export async function ambilDaftarKuis() {
-  if (PAKAI_DUMMY) {
-    return getDummyDb().quizzes;
-  }
-  return panggil('/kuis');
+  const rows = await panggil('/kuis');
+  return Array.isArray(rows) ? rows.map(mapKuisFromApi) : [];
 }
 
 export async function ambilDetailKuis(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const quiz = db.quizzes.find((q) => q.id === id) || null;
-    const soal = db.questions.filter((s) => s.quizId === id);
-    return { ...quiz, soal };
-  }
-  return panggil(`/kuis/${id}`);
+  const data = await panggil(`/kuis/${id}`);
+  if (!data) return null;
+  return {
+    ...mapKuisFromApi(data),
+    soal: Array.isArray(data.soal) ? data.soal.map(mapSoalFromApi) : [],
+  };
 }
 
 export async function buatKuis(quizData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const created = { ...quizData, id: quizData.id || `quiz-${Date.now()}` };
-    db.quizzes = [...db.quizzes, created];
-    saveDummyDb(db);
-    return created;
-  }
-  return panggil('/kuis', {
+  const data = await panggil('/kuis', {
     method: 'POST',
-    body: JSON.stringify(quizData),
+    body: JSON.stringify({
+      judul: quizData.title ?? quizData.judul,
+      mapel: quizData.subject ?? quizData.mapel ?? 'Matematika',
+      bab: quizData.bab ?? quizData.title ?? '',
+      kelas_sasaran: quizData.grade ?? quizData.kelas_sasaran ?? 'Kelas XI',
+      status: String(quizData.status || 'draf').toLowerCase() === 'siap' ? 'siap' : 'draf',
+    }),
   });
+  return mapKuisFromApi(data);
 }
 
 export async function ubahKuis(id, quizData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const updated = { ...quizData, id };
-    db.quizzes = db.quizzes.map((qz) => (qz.id === id ? updated : qz));
-    saveDummyDb(db);
-    return updated;
-  }
-  return panggil(`/kuis/${id}`, {
+  const data = await panggil(`/kuis/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(quizData),
+    body: JSON.stringify({
+      judul: quizData.title ?? quizData.judul,
+      mapel: quizData.subject ?? quizData.mapel,
+      bab: quizData.bab ?? quizData.title,
+      kelas_sasaran: quizData.grade ?? quizData.kelas_sasaran,
+      status: String(quizData.status || 'draf').toLowerCase() === 'siap' ? 'siap' : 'draf',
+    }),
   });
+  return mapKuisFromApi(data);
 }
 
 export async function hapusKuis(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.quizzes = db.quizzes.filter((qz) => qz.id !== id);
-    db.questions = db.questions.filter((q) => q.quizId !== id);
-    saveDummyDb(db);
-    return { id };
-  }
   return panggil(`/kuis/${id}`, { method: 'DELETE' });
 }
 
 export async function ambilDaftarSoal(kuisId) {
-  if (PAKAI_DUMMY) {
-    const all = getDummyDb().questions;
-    return kuisId ? all.filter((q) => q.quizId === kuisId) : all;
-  }
-  if (kuisId) {
-    const detail = await panggil(`/kuis/${kuisId}`);
-    return detail?.soal || [];
-  }
-  return panggil('/soal');
+  const query = kuisId ? `?kuisId=${encodeURIComponent(kuisId)}` : '';
+  const rows = await panggil(`/soal${query}`);
+  return Array.isArray(rows) ? rows.map(mapSoalFromApi) : [];
 }
 
 export async function simpanSoal(soal) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const created = { ...soal, id: soal.id || `q-${Date.now()}` };
-    db.questions = [created, ...db.questions];
-    saveDummyDb(db);
-    return created;
-  }
-  return panggil('/soal', {
+  const data = await panggil('/soal', {
     method: 'POST',
-    body: JSON.stringify(soal),
+    body: JSON.stringify({
+      kuisId: Number(soal.quizId ?? soal.kuisId),
+      tipe: UI_TO_TIPE[soal.type] || soal.tipe || 'pilihan_ganda',
+      teks: soal.question ?? soal.teks,
+      bloom: soal.level ?? soal.bloom ?? 'C2',
+      kesulitan: soal.kesulitan || 'sedang',
+      durasi_detik: Number(soal.duration ?? soal.durasi_detik ?? 30),
+      pembahasan: soal.pembahasan || '',
+      opsi: soal.opsi,
+    }),
   });
+  return mapSoalFromApi(data);
 }
 
 export async function ubahSoal(id, soal) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const updated = { ...soal, id };
-    db.questions = db.questions.map((item) => (item.id === id ? updated : item));
-    saveDummyDb(db);
-    return updated;
-  }
-  return panggil(`/soal/${id}`, {
+  const data = await panggil(`/soal/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(soal),
+    body: JSON.stringify({
+      tipe: UI_TO_TIPE[soal.type] || soal.tipe || 'pilihan_ganda',
+      teks: soal.question ?? soal.teks,
+      bloom: soal.level ?? soal.bloom ?? 'C2',
+      kesulitan: soal.kesulitan || 'sedang',
+      durasi_detik: Number(soal.duration ?? soal.durasi_detik ?? 30),
+      pembahasan: soal.pembahasan || '',
+      opsi: soal.opsi,
+    }),
   });
+  return mapSoalFromApi(data);
 }
 
 export async function hapusSoal(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.questions = db.questions.filter((item) => item.id !== id);
-    saveDummyDb(db);
-    return { id };
-  }
   return panggil(`/soal/${id}`, { method: 'DELETE' });
 }
 
 // ==================== KELAS & SISWA ====================
 export async function ambilDaftarKelas() {
-  if (PAKAI_DUMMY) {
-    return getDummyDb().classes;
-  }
-  return panggil('/kelas');
+  const kelasList = await panggil('/kelas');
+  if (!Array.isArray(kelasList)) return [];
+
+  const withRoster = await Promise.all(
+    kelasList.map(async (cls) => {
+      const siswaRows = await panggil(`/kelas/${cls.id}/siswa`);
+      const roster = Array.isArray(siswaRows) ? siswaRows.map(mapSiswaFromApi) : [];
+      return mapKelasFromApi(cls, roster);
+    })
+  );
+  return withRoster;
 }
 
 export async function buatKelas(kelasData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const created = { ...kelasData, id: kelasData.id || `c-${Date.now()}` };
-    db.classes = [...db.classes, created];
-    saveDummyDb(db);
-    return created;
-  }
-  return panggil('/kelas', {
+  const data = await panggil('/kelas', {
     method: 'POST',
-    body: JSON.stringify(kelasData),
+    body: JSON.stringify({
+      nama: kelasData.name ?? kelasData.nama,
+      tahun_ajaran: kelasData.tahun_ajaran ?? kelasData.subject ?? '2026/2027',
+    }),
   });
+  return mapKelasFromApi(data, []);
 }
 
 export async function ubahKelas(id, kelasData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.classes = db.classes.map((cls) => (cls.id === id ? { ...cls, ...kelasData, id } : cls));
-    saveDummyDb(db);
-    return db.classes.find((cls) => cls.id === id);
-  }
-  return panggil(`/kelas/${id}`, {
+  const data = await panggil(`/kelas/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(kelasData),
+    body: JSON.stringify({
+      nama: kelasData.name ?? kelasData.nama,
+      tahun_ajaran: kelasData.tahun_ajaran ?? kelasData.subject,
+    }),
   });
+  return mapKelasFromApi(data, kelasData.roster || []);
 }
 
 export async function hapusKelas(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.classes = db.classes.filter((cls) => cls.id !== id);
-    saveDummyDb(db);
-    return { id };
-  }
   return panggil(`/kelas/${id}`, { method: 'DELETE' });
 }
 
 export async function ambilDaftarSiswa(kelasId) {
-  if (PAKAI_DUMMY) {
-    const cls = getDummyDb().classes.find((c) => c.id === kelasId);
-    return cls?.roster || [];
-  }
-  return panggil(`/kelas/${kelasId}/siswa`);
+  const rows = await panggil(`/kelas/${kelasId}/siswa`);
+  return Array.isArray(rows) ? rows.map(mapSiswaFromApi) : [];
 }
 
 export async function tambahSiswa(kelasId, siswaData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const created = { ...siswaData, id: siswaData.id || `s-${Date.now()}` };
-    db.classes = db.classes.map((cls) => {
-      if (cls.id !== kelasId) return cls;
-      const roster = [...cls.roster, created];
-      return { ...cls, roster, students: Math.max(cls.students + 1, roster.length) };
-    });
-    saveDummyDb(db);
-    return created;
-  }
-  return panggil(`/kelas/${kelasId}/siswa`, {
+  const data = await panggil(`/kelas/${kelasId}/siswa`, {
     method: 'POST',
-    body: JSON.stringify(siswaData),
+    body: JSON.stringify({
+      nama: siswaData.name ?? siswaData.nama,
+      nis: siswaData.nis,
+      tim_default: TEAM_UI_TO_CODE[siswaData.team ?? siswaData.tim_default] || 'A',
+    }),
   });
+  return mapSiswaFromApi(data);
 }
 
 export async function ubahSiswa(id, siswaData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.classes = db.classes.map((cls) => ({
-      ...cls,
-      roster: cls.roster.map((s) => (s.id === id ? { ...s, ...siswaData, id } : s)),
-    }));
-    saveDummyDb(db);
-    return { ...siswaData, id };
-  }
-  return panggil(`/siswa/${id}`, {
+  const data = await panggil(`/siswa/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(siswaData),
+    body: JSON.stringify({
+      nama: siswaData.name ?? siswaData.nama,
+      nis: siswaData.nis,
+      tim_default: TEAM_UI_TO_CODE[siswaData.team ?? siswaData.tim_default] || 'A',
+    }),
   });
+  return mapSiswaFromApi(data);
 }
 
 export async function hapusSiswa(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.classes = db.classes.map((cls) => {
-      const nextRoster = cls.roster.filter((s) => s.id !== id);
-      const changed = nextRoster.length !== cls.roster.length;
-      return changed
-        ? { ...cls, roster: nextRoster, students: Math.max(0, cls.students - 1) }
-        : cls;
-    });
-    saveDummyDb(db);
-    return { id };
-  }
   return panggil(`/siswa/${id}`, { method: 'DELETE' });
 }
 
 export async function simpanDaftarKelas(classes) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.classes = classes;
-    saveDummyDb(db);
-    return classes;
-  }
   return classes;
 }
 
 // ==================== SESI GAME ====================
 export async function ambilDaftarSesi(status = '') {
-  if (PAKAI_DUMMY) {
-    const sessions = getDummyDb().sessions;
-    return status ? sessions.filter((s) => s.status === status) : sessions;
-  }
   const query = status ? `?status=${encodeURIComponent(status)}` : '';
-  return panggil(`/sesi${query}`);
+  const rows = await panggil(`/sesi${query}`);
+  return Array.isArray(rows) ? rows.map(mapSesiFromApi) : [];
 }
 
 export async function ambilDetailSesi(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const session = db.sessions.find((s) => s.id === id) || db.sessions[0] || null;
-    if (!session) return null;
-    const quizQuestions = db.questions.filter((q) => q.quizId === session.quizId);
-    const fallbackQuestions = quizQuestions.length > 0 ? quizQuestions : db.questions.slice(0, 4);
-    return { ...session, questions: fallbackQuestions };
-  }
-  return panggil(`/sesi/${id}`);
+  const data = await panggil(`/sesi/${id}`);
+  return mapSesiFromApi(data);
 }
 
 export async function buatSesi(sesiData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    const created = {
-      ...sesiData,
-      id: sesiData.id || `ses-${Date.now()}`,
-      kodeRoom: sesiData.kodeRoom || generateRoomCode(),
-    };
-    db.sessions = [created, ...db.sessions];
-    saveDummyDb(db);
-    return created;
-  }
-  return panggil('/sesi', {
+  const data = await panggil('/sesi', {
     method: 'POST',
-    body: JSON.stringify(sesiData),
+    body: JSON.stringify({
+      nama: sesiData.title ?? sesiData.nama,
+      kuisId: Number(sesiData.kuisId ?? sesiData.quizId),
+      kelasId: Number(sesiData.kelasId ?? sesiData.classId),
+      template: normalizeTemplateForApi(sesiData.templateKey || sesiData.template),
+      mode: sesiData.mode || 'arena',
+      status: sesiData.status || 'berlangsung',
+      jadwal: sesiData.jadwal || null,
+    }),
   });
+  return mapSesiFromApi(data);
 }
 
 export async function ubahSesi(id, sesiData) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    let updated = null;
-    db.sessions = db.sessions.map((s) => {
-      if (s.id !== id) return s;
-      updated = { ...s, ...sesiData, id };
-      return updated;
-    });
-    saveDummyDb(db);
-    return updated;
-  }
-  return panggil(`/sesi/${id}`, {
+  const data = await panggil(`/sesi/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(sesiData),
+    body: JSON.stringify({
+      nama: sesiData.title ?? sesiData.nama,
+      kuisId: sesiData.kuisId ? Number(sesiData.kuisId) : undefined,
+      kelasId: sesiData.kelasId ? Number(sesiData.kelasId) : undefined,
+      template:
+        sesiData.templateKey || sesiData.template
+          ? normalizeTemplateForApi(sesiData.templateKey || sesiData.template)
+          : undefined,
+      mode: sesiData.mode,
+      status: sesiData.status,
+      jadwal: sesiData.jadwal,
+    }),
   });
+  return mapSesiFromApi(data);
 }
 
 export async function hapusSesi(id) {
-  if (PAKAI_DUMMY) {
-    const db = getDummyDb();
-    db.sessions = db.sessions.filter((s) => s.id !== id);
-    saveDummyDb(db);
-    return { id };
-  }
   return panggil(`/sesi/${id}`, { method: 'DELETE' });
 }
 
 // ==================== LAPORAN ====================
-export async function ambilLaporan({ kelasId, selectedClass, selectedQuiz, selectedPeriod }) {
-  if (PAKAI_DUMMY) {
-    return getFilteredReport({ selectedClass, selectedQuiz, selectedPeriod });
+export async function ambilLaporan({ kelasId, kuisId }) {
+  const targetId = Number(kelasId);
+  if (!targetId) {
+    return {
+      kpis: [],
+      bloomLevels: [],
+      chartTitle: 'Belum ada data kelas',
+      recommendation: 'Tambahkan kelas dan selesaikan minimal satu sesi untuk melihat analisis Bloom.',
+      studentsAtRisk: [],
+      hardestQuestions: [],
+    };
   }
-  const targetId = kelasId || 1;
-  return panggil(`/laporan/kelas/${targetId}`);
+
+  const query = kuisId ? `?kuisId=${encodeURIComponent(kuisId)}` : '';
+  const data = await panggil(`/laporan/kelas/${targetId}${query}`);
+
+  const ringkasan = data?.ringkasan || {};
+  const bloomMap = new Map(
+    (data?.akurasi_bloom || []).map((b) => [b.bloom, Number(b.persen_benar) || 0])
+  );
+  const bloomLevels = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].map((level) => ({
+    level,
+    percent: bloomMap.get(level) ?? 0,
+  }));
+
+  const hotsAcc = Number(ringkasan.akurasi_hots || 0);
+  const totalSiswa = Number(ringkasan.total_siswa || 0);
+  const siswaAktif = Number(ringkasan.siswa_aktif || 0);
+  const partisipasiPct = totalSiswa > 0 ? Math.round((siswaAktif / totalSiswa) * 100) : 0;
+
+  return {
+    kpis: [
+      {
+        id: 'sessions',
+        label: 'Sesi dimainkan',
+        value: String(ringkasan.total_sesi ?? 0),
+        subtext: `${ringkasan.sesi_selesai ?? 0} sesi selesai`,
+        tone: 'neutral',
+      },
+      {
+        id: 'avg-score',
+        label: 'Rata-rata akurasi',
+        value: `${ringkasan.rata_rata_akurasi ?? 0}%`,
+        subtext: `${ringkasan.total_jawaban ?? 0} total jawaban`,
+        tone: Number(ringkasan.rata_rata_akurasi || 0) >= 65 ? 'success' : 'warning',
+      },
+      {
+        id: 'participation',
+        label: 'Partisipasi',
+        value: `${partisipasiPct}%`,
+        subtext: `${siswaAktif} dari ${totalSiswa} siswa aktif`,
+        tone: 'neutral',
+      },
+      {
+        id: 'hots-accuracy',
+        label: 'Akurasi soal HOTS',
+        value: `${hotsAcc}%`,
+        subtext: hotsAcc >= 60 ? 'Sesuai target (>= 60%)' : 'Di bawah target 60%',
+        tone: hotsAcc >= 60 ? 'success' : 'warning',
+      },
+    ],
+    bloomLevels,
+    chartTitle:
+      hotsAcc < 60
+        ? 'Akurasi soal HOTS (C4–C6) perlu ditingkatkan'
+        : 'Distribusi akurasi per level Bloom',
+    recommendation:
+      hotsAcc < 60
+        ? 'Saran: tambah 2–3 soal C4–C5 per sesi, dan pakai Rebut Sawah supaya soal analisis dikerjakan berdiskusi.'
+        : 'Capaian HOTS kelas sudah baik. Pertahankan variasi soal C4–C6 di sesi berikutnya.',
+    studentsAtRisk: (data?.siswa_perlu_perhatian || []).map((sw) => ({
+      id: sw.siswa_id,
+      initials: computeInitials(sw.nama),
+      name: sw.nama,
+      reason: sw.alasan,
+      score: sw.jumlah_jawaban === 0 ? '—' : `${sw.persen_benar ?? 0}%`,
+      isMissing: sw.jumlah_jawaban === 0,
+    })),
+    hardestQuestions: (data?.soal_tersulit || []).map((q) => ({
+      id: q.soal_id,
+      prompt: q.teks,
+      bloom: q.bloom,
+      correctRate: Number(q.persen_benar || 0),
+      topDistractor:
+        q.jumlah_miskonsepsi > 0
+          ? `${q.jumlah_miskonsepsi} jawaban yakin tapi salah`
+          : `${q.jumlah_jawaban} percobaan`,
+    })),
+  };
 }

@@ -4,6 +4,7 @@ const router = express.Router();
 const authGuru = require("../middleware/authGuru");
 const {
     ambilDaftarSesi,
+    ambilDetailSesi,
     buatSesi,
     ubahSesi,
     hapusSesi
@@ -12,6 +13,7 @@ const {
 router.use(authGuru);
 
 router.get("/", ambilDaftarSesi);
+router.get("/:id", ambilDetailSesi);
 router.post("/", buatSesi);
 router.put("/:id", ubahSesi);
 router.delete("/:id", hapusSesi);

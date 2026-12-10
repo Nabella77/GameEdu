@@ -1,5 +1,52 @@
 const db = require("../config/db");
 
+const findAllByGuru = async (guruId, kuisId = null) => {
+    const conditions = ["k.guru_id = ?"];
+    const params = [guruId];
+
+    if (kuisId) {
+        conditions.push("s.kuis_id = ?");
+        params.push(kuisId);
+    }
+
+    const [soalRows] = await db.query(
+        `SELECT s.id, s.kuis_id, s.tipe, s.teks, s.bloom, s.kesulitan, s.durasi_detik, s.pembahasan,
+                k.judul AS kuis_judul
+         FROM soal s
+         INNER JOIN kuis k ON k.id = s.kuis_id
+         WHERE ${conditions.join(" AND ")}
+         ORDER BY s.id DESC`,
+        params
+    );
+
+    if (soalRows.length === 0) return [];
+
+    const soalIds = soalRows.map((s) => s.id);
+    const [opsiRows] = await db.query(
+        `SELECT id, soal_id, huruf, teks, is_kunci
+         FROM opsi
+         WHERE soal_id IN (?)
+         ORDER BY soal_id ASC, huruf ASC`,
+        [soalIds]
+    );
+
+    const opsiBySoal = new Map();
+    for (const opsi of opsiRows) {
+        if (!opsiBySoal.has(opsi.soal_id)) {
+            opsiBySoal.set(opsi.soal_id, []);
+        }
+        opsiBySoal.get(opsi.soal_id).push({
+            ...opsi,
+            is_kunci: Boolean(opsi.is_kunci)
+        });
+    }
+
+    return soalRows.map((s) => ({
+        ...s,
+        opsi: opsiBySoal.get(s.id) || []
+    }));
+};
+
 const findByIdAndGuru = async (id, guruId) => {
     const [rows] = await db.query(
         `SELECT s.id, s.kuis_id, s.tipe, s.teks, s.bloom, s.kesulitan, s.durasi_detik, s.pembahasan
@@ -150,6 +197,7 @@ const removeById = async (id) => {
 };
 
 module.exports = {
+    findAllByGuru,
     findByIdAndGuru,
     create,
     updateByIdAndGuru,

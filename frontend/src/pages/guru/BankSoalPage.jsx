@@ -76,6 +76,7 @@ export default function BankSoalPage() {
           state: {
             initialModeId: 'speed-clash',
             initialChapter: quiz.title,
+            initialQuizId: quiz.id,
             returnTo: '/guru/bank-soal',
             backLabel: 'bank soal',
           },

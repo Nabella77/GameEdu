@@ -39,6 +39,33 @@ const ambilDaftarSesi = async (req, res, next) => {
     }
 };
 
+const ambilDetailSesi = async (req, res, next) => {
+    try {
+        const id = parseId(req.params.id);
+        if (!id) {
+            return res.status(400).json({
+                data: null,
+                pesan: "ID sesi tidak valid."
+            });
+        }
+
+        const sesi = await Sesi.findDetailByIdAndGuru(id, req.guru.id);
+        if (!sesi) {
+            return res.status(404).json({
+                data: null,
+                pesan: "Sesi tidak ditemukan."
+            });
+        }
+
+        return res.status(200).json({
+            data: sesi,
+            pesan: "Detail sesi berhasil diambil."
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 const buatSesi = async (req, res, next) => {
     try {
         const body = req.body || {};
@@ -303,6 +330,7 @@ const hapusSesi = async (req, res, next) => {
 
 module.exports = {
     ambilDaftarSesi,
+    ambilDetailSesi,
     buatSesi,
     ubahSesi,
     hapusSesi

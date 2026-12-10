@@ -60,10 +60,9 @@ export function useSesi(statusFilter = '') {
   const duplicateSession = useCallback(async (session) => {
     const copy = await buatSesi({
       ...session,
-      id: `ses-${Date.now()}`,
       title: `${session.title} (Salinan)`,
       status: 'draf',
-      schedule: 'Belum dijadwalkan',
+      jadwal: null,
     });
     setSessions((prev) => [copy, ...prev]);
     return copy;
@@ -78,7 +77,6 @@ export function useSesi(statusFilter = '') {
     const updated = await ubahSesi(session.id, {
       ...session,
       status: 'berlangsung',
-      schedule: 'Hari ini, sekarang',
     });
     setSessions((prev) =>
       prev.map((s) => (s.id === session.id ? updated : s))

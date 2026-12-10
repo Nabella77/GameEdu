@@ -9,8 +9,13 @@ import { useSesi } from '../hooks/useSesi';
 import {
   ambilDaftarKelas,
   ambilProfilGuru,
-  simpanDaftarKelas,
+  buatKelas,
+  hapusKelas,
+  hapusSiswa,
+  tambahSiswa,
+  ubahKelas,
   ubahProfilGuru,
+  ubahSiswa,
 } from '../services/api';
 
 const GuruDataContext = createContext(null);
@@ -24,17 +29,17 @@ export function GuruDataProvider({ children }) {
   const [classesError, setClassesError] = useState(null);
 
   const [teacher, setTeacherState] = useState({
-    initials: 'RZ',
-    name: '[Nama Guru]',
+    initials: 'GD',
+    name: 'Guru DOLAN',
     subject: 'Matematika · SMA',
-    school: '[Nama]',
-    email: 'guru@dolan.sch.id',
+    school: '',
+    email: 'guru@dolan.com',
   });
 
   const [importTask, setImportTask] = useState(INITIAL_IMPORT);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [invitations, setInvitations] = useState(INITIAL_INVITATIONS);
-  const [selectedQuizId, setSelectedQuizId] = useState('quiz-b3');
+  const [selectedQuizId, setSelectedQuizId] = useState(null);
   const [toast, setToast] = useState(null);
 
   const [questionModal, setQuestionModal] = useState({
@@ -94,12 +99,57 @@ export function GuruDataProvider({ children }) {
     }, 3200);
   }, []);
 
-  const updateClasses = useCallback((updater) => {
+  const saveClass = useCallback(async (classData, isEditing) => {
+    const saved = isEditing
+      ? await ubahKelas(classData.id, classData)
+      : await buatKelas(classData);
     setClassesState((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      simpanDaftarKelas(next).catch(() => {});
-      return next;
+      const exists = prev.some((c) => c.id === saved.id);
+      return exists
+        ? prev.map((c) => (c.id === saved.id ? { ...c, ...saved } : c))
+        : [saved, ...prev];
     });
+    return saved;
+  }, []);
+
+  const removeClass = useCallback(async (classId) => {
+    await hapusKelas(classId);
+    setClassesState((prev) => prev.filter((c) => c.id !== classId));
+  }, []);
+
+  const addStudentToClass = useCallback(async (kelasId, studentData) => {
+    const saved = await tambahSiswa(kelasId, studentData);
+    setClassesState((prev) =>
+      prev.map((cls) => {
+        if (cls.id !== kelasId) return cls;
+        const roster = [...cls.roster, saved];
+        return { ...cls, roster, students: roster.length };
+      })
+    );
+    return saved;
+  }, []);
+
+  const updateStudentInClass = useCallback(async (kelasId, studentId, studentData) => {
+    const saved = await ubahSiswa(studentId, studentData);
+    setClassesState((prev) =>
+      prev.map((cls) => {
+        if (cls.id !== kelasId) return cls;
+        const roster = cls.roster.map((s) => (s.id === studentId ? saved : s));
+        return { ...cls, roster };
+      })
+    );
+    return saved;
+  }, []);
+
+  const removeStudentFromClass = useCallback(async (kelasId, studentId) => {
+    await hapusSiswa(studentId);
+    setClassesState((prev) =>
+      prev.map((cls) => {
+        if (cls.id !== kelasId) return cls;
+        const roster = cls.roster.filter((s) => s.id !== studentId);
+        return { ...cls, roster, students: roster.length };
+      })
+    );
   }, []);
 
   const updateTeacher = useCallback(
@@ -137,7 +187,11 @@ export function GuruDataProvider({ children }) {
     classes,
     classesLoading,
     classesError,
-    setClasses: updateClasses,
+    saveClass,
+    removeClass,
+    addStudentToClass,
+    updateStudentInClass,
+    removeStudentFromClass,
     reloadClasses,
     teacher,
     setTeacher: updateTeacher,
