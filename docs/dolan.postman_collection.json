@@ -1,0 +1,477 @@
+{
+  "info": {
+    "_postman_id": "d01a4e20-6a8f-4e11-9c22-202612100001",
+    "name": "DOLAN API Collection (Guru & Mobile)",
+    "description": "Koleksi endpoint REST API DOLAN untuk pengujian Guru (/api/...) dan Aplikasi Siswa (/api/mobile/...). Jalankan 'POST Login Guru' atau 'POST Masuk Siswa' terlebih dahulu untuk mengisi variabel token secara otomatis.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "tokenGuru", "value": "", "type": "string" },
+    { "key": "tokenSiswa", "value": "", "type": "string" },
+    { "key": "kodeKelas", "value": "KLS-7Q2", "type": "string" },
+    { "key": "nis", "value": "20261040", "type": "string" },
+    { "key": "kodeRoom", "value": "482913", "type": "string" },
+    { "key": "kuisId", "value": "1", "type": "string" },
+    { "key": "latihanId", "value": "1", "type": "string" },
+    { "key": "soalId", "value": "1", "type": "string" },
+    { "key": "opsiId", "value": "1", "type": "string" },
+    { "key": "kelasId", "value": "1", "type": "string" },
+    { "key": "siswaId", "value": "1", "type": "string" },
+    { "key": "sesiId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "00 - Health & Auth",
+      "item": [
+        {
+          "name": "GET Root API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/"
+          }
+        },
+        {
+          "name": "GET Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "POST Login Guru",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('tokenGuru', res.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"guru@dolan.sch.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "POST Pairing Smartboard",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Smartboard Lab 1\",\n  \"kodePairing\": \"SB-8821\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/pairing"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Guru (Web Dashboard)",
+      "item": [
+        {
+          "name": "GET Daftar Kuis",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/kuis"
+          }
+        },
+        {
+          "name": "POST Buat Kuis",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul\": \"Barisan dan Deret\",\n  \"mapel\": \"Matematika\",\n  \"bab\": \"Bab 1\",\n  \"kelasSasaran\": \"XI IPA 2\",\n  \"status\": \"siap\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kuis"
+          }
+        },
+        {
+          "name": "GET Detail Kuis",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/kuis/{{kuisId}}"
+          }
+        },
+        {
+          "name": "PUT Ubah Kuis",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul\": \"Barisan dan Deret (Revisi)\",\n  \"status\": \"siap\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kuis/{{kuisId}}"
+          }
+        },
+        {
+          "name": "DELETE Hapus Kuis",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/kuis/{{kuisId}}"
+          }
+        },
+        {
+          "name": "POST Tambah Soal",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": 1,\n  \"tipe\": \"pilihan_ganda\",\n  \"teks\": \"Jumlah 10 suku pertama deret 2 + 4 + 6 + ... adalah?\",\n  \"bloom\": \"C3\",\n  \"kesulitan\": \"sedang\",\n  \"durasiDetik\": 30,\n  \"pembahasan\": \"Sn = 5 * (4 + 18) = 110\",\n  \"opsi\": [\n    { \"huruf\": \"A\", \"teks\": \"100\", \"kunci\": false },\n    { \"huruf\": \"B\", \"teks\": \"110\", \"kunci\": true },\n    { \"huruf\": \"C\", \"teks\": \"120\", \"kunci\": false },\n    { \"huruf\": \"D\", \"teks\": \"90\", \"kunci\": false }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/soal"
+          }
+        },
+        {
+          "name": "PUT Ubah Soal",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teks\": \"Berapakah jumlah 10 suku pertama deret 2 + 4 + 6 + ...?\",\n  \"durasiDetik\": 25\n}"
+            },
+            "url": "{{baseUrl}}/api/soal/{{soalId}}"
+          }
+        },
+        {
+          "name": "DELETE Hapus Soal",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/soal/{{soalId}}"
+          }
+        },
+        {
+          "name": "GET Daftar Kelas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/kelas"
+          }
+        },
+        {
+          "name": "POST Buat Kelas",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"XI IPA 2\",\n  \"tahunAjaran\": \"2026/2027\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kelas"
+          }
+        },
+        {
+          "name": "PUT Ubah Kelas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"XI IPA 2 Unggulan\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kelas/{{kelasId}}"
+          }
+        },
+        {
+          "name": "DELETE Hapus Kelas",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/kelas/{{kelasId}}"
+          }
+        },
+        {
+          "name": "GET Daftar Siswa Kelas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/kelas/{{kelasId}}/siswa"
+          }
+        },
+        {
+          "name": "POST Tambah Siswa ke Kelas",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Rara Anggraini\",\n  \"nis\": \"20261040\",\n  \"timDefault\": \"A\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kelas/{{kelasId}}/siswa"
+          }
+        },
+        {
+          "name": "PUT Ubah Siswa",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Rara Anggraini\",\n  \"timDefault\": \"B\"\n}"
+            },
+            "url": "{{baseUrl}}/api/siswa/{{siswaId}}"
+          }
+        },
+        {
+          "name": "DELETE Hapus Siswa",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/siswa/{{siswaId}}"
+          }
+        },
+        {
+          "name": "GET Daftar Sesi",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/sesi?status="
+          }
+        },
+        {
+          "name": "POST Buat Sesi",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": 1,\n  \"kelasId\": 1,\n  \"nama\": \"Speed Clash Matematika Bab 1\",\n  \"template\": \"speed_clash\",\n  \"mode\": \"arena\"\n}"
+            },
+            "url": "{{baseUrl}}/api/sesi"
+          }
+        },
+        {
+          "name": "PUT Ubah Sesi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenGuru}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"berlangsung\"\n}"
+            },
+            "url": "{{baseUrl}}/api/sesi/{{sesiId}}"
+          }
+        },
+        {
+          "name": "DELETE Hapus Sesi",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/sesi/{{sesiId}}"
+          }
+        },
+        {
+          "name": "GET Laporan Akurasi Bloom Kelas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuru}}" }],
+            "url": "{{baseUrl}}/api/laporan/kelas/{{kelasId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Mobile Siswa (/api/mobile)",
+      "item": [
+        {
+          "name": "POST Masuk Siswa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 saat login siswa valid', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('tokenSiswa', res.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodeKelas\": \"{{kodeKelas}}\",\n  \"nis\": \"{{nis}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/mobile/masuk"
+          }
+        },
+        {
+          "name": "GET Beranda Siswa",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }],
+            "url": "{{baseUrl}}/api/mobile/beranda"
+          }
+        },
+        {
+          "name": "POST Gabung Sesi",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodeRoom\": \"{{kodeRoom}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/mobile/sesi/gabung"
+          }
+        },
+        {
+          "name": "GET Daftar Latihan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (Array.isArray(res.data) && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('kuisId', String(res.data[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }],
+            "url": "{{baseUrl}}/api/mobile/latihan"
+          }
+        },
+        {
+          "name": "POST Mulai Latihan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.latihanId) {",
+                  "  pm.collectionVariables.set('latihanId', String(res.data.latihanId));",
+                  "  if (Array.isArray(res.data.daftarSoal) && res.data.daftarSoal.length > 0) {",
+                  "    const soal = res.data.daftarSoal[0];",
+                  "    pm.collectionVariables.set('soalId', String(soal.id));",
+                  "    if (Array.isArray(soal.opsi) && soal.opsi.length > 0) {",
+                  "      pm.collectionVariables.set('opsiId', String(soal.opsi[0].id));",
+                  "    }",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }
+            ],
+            "url": "{{baseUrl}}/api/mobile/latihan/{{kuisId}}/mulai"
+          }
+        },
+        {
+          "name": "POST Jawab Latihan",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soalId\": {{soalId}},\n  \"opsiId\": {{opsiId}},\n  \"waktuMs\": 7500,\n  \"yakin\": \"yakin\"\n}"
+            },
+            "url": "{{baseUrl}}/api/mobile/latihan/percobaan/{{latihanId}}/jawab"
+          }
+        },
+        {
+          "name": "GET Hasil Latihan",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }],
+            "url": "{{baseUrl}}/api/mobile/latihan/percobaan/{{latihanId}}/hasil"
+          }
+        },
+        {
+          "name": "GET Peringkat Kelas & Tim",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenSiswa}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/mobile/peringkat?periode=minggu",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "mobile", "peringkat"],
+              "query": [{ "key": "periode", "value": "minggu" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
