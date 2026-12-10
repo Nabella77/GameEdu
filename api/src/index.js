@@ -3,15 +3,30 @@ const cors = require("cors");
 require("dotenv").config();
 
 const db = require("./config/db");
+const errorHandler = require("./middleware/errorHandler");
+
+const authRoutes = require("./routes/authRoutes");
+const kuisRoutes = require("./routes/kuis.routes");
+const soalRoutes = require("./routes/soal.routes");
+const kelasRoutes = require("./routes/kelas.routes");
+const siswaRoutes = require("./routes/siswa.routes");
+const sesiRoutes = require("./routes/sesi.routes");
+const laporanRoutes = require("./routes/laporan.routes");
 
 const app = express();
 
-app.use(cors());
+const corsOrigin = process.env.CORS_ORIGIN || "*";
+app.use(
+    cors({
+        origin: corsOrigin === "*" ? "*" : corsOrigin.split(",").map((o) => o.trim())
+    })
+);
 app.use(express.json());
 
 // Halaman utama API
 app.get("/", (req, res) => {
     res.json({
+        data: { service: "API DOLAN" },
         pesan: "API DOLAN berhasil dijalankan!"
     });
 });
@@ -29,11 +44,31 @@ app.get("/api/health", async (req, res) => {
         });
     } catch (error) {
         res.status(500).json({
-            pesan: "Database gagal terhubung.",
-            error: error.message
+            data: null,
+            pesan: "Database gagal terhubung."
         });
     }
 });
+
+// Routes REST Guru
+app.use("/api/auth", authRoutes);
+app.use("/api/kuis", kuisRoutes);
+app.use("/api/soal", soalRoutes);
+app.use("/api/kelas", kelasRoutes);
+app.use("/api/siswa", siswaRoutes);
+app.use("/api/sesi", sesiRoutes);
+app.use("/api/laporan", laporanRoutes);
+
+// Handler 404 untuk endpoint tidak dikenal
+app.use((req, res) => {
+    res.status(404).json({
+        data: null,
+        pesan: "Endpoint tidak ditemukan."
+    });
+});
+
+// Middleware error global
+app.use(errorHandler);
 
 // Menjalankan server
 const PORT = process.env.PORT || 5000;
