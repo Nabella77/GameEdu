@@ -31,7 +31,9 @@ function getShortChapter(chapter) {
 export default function CreateSessionView({
   initialModeId,
   initialClassName,
+  initialChapter,
   editingSession,
+  classes = CLASS_LIST,
   backLabel = 'sesi game',
   onBack,
   onSubmitSession,
@@ -48,11 +50,18 @@ export default function CreateSessionView({
     return 'speed-clash';
   };
 
+  const chapterList =
+    initialChapter && !CHAPTER_OPTIONS.includes(initialChapter)
+      ? [initialChapter, ...CHAPTER_OPTIONS]
+      : CHAPTER_OPTIONS;
+
   const [selectedClass, setSelectedClass] = useState(
-    editingSession?.className || initialClassName || 'XI IPA 2'
+    editingSession?.className || initialClassName || classes[1]?.name || classes[0]?.name || 'XI IPA 2'
   );
   const [selectedChapter, setSelectedChapter] = useState(
-    editingSession ? extractChapterFromSubtitle(editingSession.subtitle) : CHAPTER_OPTIONS[0]
+    editingSession
+      ? extractChapterFromSubtitle(editingSession.subtitle)
+      : initialChapter || CHAPTER_OPTIONS[0]
   );
   const [questionCount, setQuestionCount] = useState(editingSession?.questionCount || 10);
   const [selectedTemplateId, setSelectedTemplateId] = useState(resolveInitialTemplate);
@@ -107,7 +116,7 @@ export default function CreateSessionView({
             <label className="create-field">
               <span>Kelas</span>
               <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
-                {CLASS_LIST.map((cls) => (
+                {classes.map((cls) => (
                   <option key={cls.id} value={cls.name}>
                     {cls.name}
                   </option>
@@ -118,7 +127,7 @@ export default function CreateSessionView({
             <label className="create-field">
               <span>Bab</span>
               <select value={selectedChapter} onChange={(e) => setSelectedChapter(e.target.value)}>
-                {CHAPTER_OPTIONS.map((ch) => (
+                {chapterList.map((ch) => (
                   <option key={ch} value={ch}>
                     {ch}
                   </option>
