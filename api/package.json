@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
+    "migrate": "node database/runMigrate.js",
+    "migrate:fresh": "node database/runMigrate.js --fresh",
     "seed": "node database/runSeed.js",
+    "db:setup": "node database/setupDb.js",
     "test-db": "node src/test-db.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
